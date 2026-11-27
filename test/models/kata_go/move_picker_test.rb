@@ -38,13 +38,24 @@ class KataGo::MovePickerTest < ActiveSupport::TestCase
     end
 
     assert_equal [ "G7", "katago_10k" ], [ move.coordinate, move.player ]
-    assert_equal({ "win_rate" => 0.62, "score_lead" => -1.3 }, move.evaluation) # KataGo's own evaluation
+    assert_nil move.evaluation # KataGo's search didn't include G7
     assert_equal({ "humanSLProfile" => "rank_10k", "ignorePreRootHistory" => false }, @answer["query"]["overrideSettings"])
     assert @answer["query"]["includePolicy"]
     assert_equal "fake-human.bin.gz", @answer["args"][@answer["args"].index("-human-model") + 1]
   end
 
-  test "a human-like player passes when KataGo would" do
+  test "a human-like move gets KataGo's evaluation of that move, not of its own choice" do
+    ENV["FAKE_KATAGO_HUMAN_MOVE"] = "C3" # the fake's search has C3 at 55%, black -0.4
+    move = with_fake_katago("best", human_model: "fake-human.bin.gz") do
+      KataGo::MovePicker.new(@game, player: "katago_10k").play!
+    end
+
+    assert_equal [ "C3", { "win_rate" => 0.55, "score_lead" => -0.4 } ], [ move.coordinate, move.evaluation ]
+  ensure
+    ENV.delete("FAKE_KATAGO_HUMAN_MOVE")
+  end
+
+    test "a human-like player passes when KataGo would" do
     ENV["FAKE_KATAGO_MOVE"] = "pass"
     move = with_fake_katago("best", human_model: "fake-human.bin.gz") do
       KataGo::MovePicker.new(@game, player: "katago_1d").play!

@@ -25,7 +25,7 @@ main.game.container
             form: { data: { turbo_confirm: "Resign as #{color}?" } }
 
     .actions
-      = button_to "KataGo's move", game_computer_moves_path(@game), params: { player: "katago" },
+      = button_to "KataGo's move", game_computer_moves_path(@game), params: { player: @game.katago_to_move },
           class: "outline", disabled: @game.thinking?
       = button_to "Ask KataGo", game_katago_candidates_path(@game), class: "outline",
           disabled: @game.thinking? || @game.katago_candidates_entry.present?

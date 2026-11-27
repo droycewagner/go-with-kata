@@ -61,11 +61,18 @@ module GamesHelper
 
   COORDINATE = /\b[A-HJ-T](?:1[0-9]|[1-9])\b/
 
+  # A model's text (Claude's answers and move comments) as paragraphs of
+  # plain text. Escaped rather than sanitized: the sanitizer would read
+  # "x<y" as the start of a tag and drop the rest of the line.
+  def plain_text(text)
+    simple_format(ERB::Util.html_escape(text))
+  end
+
   # Claude's answer as paragraphs, with each of KataGo's suggested moves it
   # mentions as a button that plays it, while the position is unchanged.
   def message_body_with_moves(message, game)
-    moves = message.current? && !game.thinking? ? message.katago_moves : []
-    return simple_format(message.body) if moves.empty?
+    moves = message.current? && game.human_to_play? && !game.thinking? ? message.katago_moves : []
+    return plain_text(message.body) if moves.empty?
 
     color = message.data["color"]
     html = message.body.split(/(#{COORDINATE})/o).map do |piece|

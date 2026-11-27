@@ -83,7 +83,16 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     assert_select ".chat .message--katago .message__body", 0
   end
 
-  test "a computer move's comment still shows as text" do
+  test "a computer move without an evaluation is still listed, without one" do
+    game = Game.create!
+    game.play!("E5", player: "katago_10k")
+    get game_path(game)
+
+    assert_select ".chat .message--katago_10k .message__meta", /KataGo 10k · move 1\s+E5/
+    assert_select ".chat .standing", 0
+  end
+
+    test "a computer move's comment still shows as text" do
     game = Game.create!
     game.play!("E5", player: "claude", comment: "Taking the center.")
     get game_path(game)

@@ -42,4 +42,16 @@ class MessageBodyTest < ActionView::TestCase
 
     assert_equal "<p>Play C3.</p>\n\n<p>Or G7.</p>", html
   end
+
+  test "without buttons, Claude's text is still plain text: escaped, nothing dropped" do
+    html = message_body_with_moves(answer("Play C3 <b>now</b>; x<y and <D4> here", katago_moves: []), @game)
+
+    assert_includes html, "Play C3 &lt;b&gt;now&lt;/b&gt;; x&lt;y and &lt;D4&gt; here"
+  end
+
+  test "no move buttons while it's KataGo's turn" do
+    @game.update!(white_player: "katago")
+
+    assert_not_includes message_body_with_moves(answer("Play C3."), @game), "<button"
+  end
 end

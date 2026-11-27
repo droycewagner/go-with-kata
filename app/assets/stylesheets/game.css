@@ -246,10 +246,12 @@ p.thinking[aria-busy="true"]::before { margin-right: 0.5em; }
   /* Room for the grid lines: the game's width less the labels and padding
      (3rem), and beside the panel, its minimum width and the gap (1.5rem). */
   --room: calc(100cqi - var(--panel-min) - 4.5rem);
-  /* 60px cells when there's room; shrinks to fit otherwise. */
+  /* 60px cells when there's room; shrinks to fit otherwise. Vertically the
+     page also needs the banner and the space above the board, the labels,
+     and Pass/Resign below it: 12rem in all (measured), so they stay in view. */
   --cell: min(60px,
     calc(var(--room) / var(--size)),
-    calc((100svh - 8rem) / var(--size)));
+    calc((100svh - 12rem) / var(--size)));
   display: grid;
   grid-template-columns: var(--label) repeat(var(--size), var(--cell)) var(--label);
   padding: 0.25rem;
@@ -344,6 +346,7 @@ p.thinking[aria-busy="true"]::before { margin-right: 0.5em; }
 
 .candidates { width: auto; font-size: 0.85rem; margin: 0; }
 .candidates :where(th, td) { padding: 0.15rem 0.5rem; white-space: nowrap; }
+.candidates td:last-child { white-space: normal; } /* the line wraps in a narrow chat */
 .candidates td + td, .candidates th + th { text-align: right; }
 .candidates td:last-child, .candidates th:last-child { text-align: left; }
 .candidates .candidate { padding: 0.05rem 0.3rem; font-size: 0.85rem; white-space: nowrap; }

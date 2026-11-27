@@ -32,12 +32,19 @@ module KataGo
       # KataGo's own search decides when to pass: the human model can pass
       # too early, since some recorded games omit the final passes.
       move = @rank && !best["move"].casecmp?("pass") ? human_move(analysis) : best["move"]
-      root = analysis.fetch("rootInfo")
-      @game.play!(move, player: @player,
-        evaluation: { "win_rate" => root["winrate"].round(3), "score_lead" => root["scoreLead"].round(1) })
+      @game.play!(move, player: @player, evaluation: evaluation(analysis, move))
     end
 
     private
+
+    # KataGo's evaluation of the position after the move, from black's side.
+    # For its own move that's the search's overall verdict; a human-like move
+    # may be another one, so use that move's own result, or none if KataGo
+    # didn't search it.
+    def evaluation(analysis, move)
+      info = @rank ? analysis["moveInfos"].find { |i| i["move"] == move } : analysis.fetch("rootInfo")
+      { "win_rate" => info["winrate"].round(3), "score_lead" => info["scoreLead"].round(1) } if info
+    end
 
     def human_analysis
       @engine.analyze(@game, max_visits: Rails.configuration.x.katago.max_visits!, human_profile: "rank_#{@rank}")

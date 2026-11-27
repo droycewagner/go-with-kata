@@ -105,8 +105,10 @@ process), Minitest.
   sit under the board, where move navigation will go too); KataGo's move and
   Ask Claude sit under the chat. The board and Pass are disabled while it's
   KataGo's turn.
-- **Chat** (`games/_chat`): `Game#chat_entries` merges computer moves (with
-  a comment or KataGo's evaluation) and `Message`s in game order. The log is
+- **Chat** (`games/_chat`): `Game#chat_entries` merges computer moves and
+  `Message`s in game order. Model text (Claude's answers and move comments)
+  is always escaped plain text (`plain_text`), never sanitized HTML: the
+  sanitizer reads "x<y" as a tag and drops the rest. The log is
   `flex-direction: column-reverse` with the newest entry first in the markup,
   so browsers start it scrolled to the bottom. The `chat` controller keeps
   the reader's place when a refresh adds computer moves, and scrolls to the
@@ -258,6 +260,14 @@ process), Minitest.
   (`UPDATE … WHERE thinking_since = <value we read>`), so double clicks can't
   start two turns. A lock expires after the picker's `max_duration` (derived
   from its timeout settings) in case the server died mid-turn.
+- **Moves and resignations re-check the game under a lock.** `play!` and
+  `resign!` run in `with_lock`, which reloads the game inside a write
+  transaction (Rails opens SQLite transactions as IMMEDIATE, so writers
+  queue), so a request or job holding an older copy can't add a move to a
+  game that just ended; two passes switch to counting in the same
+  transaction. `continue!` reloads before deciding, so a seat change that
+  lands as a turn ends neither stalls the game nor gives KataGo a color the
+  player just took back (a change made mid-turn applies from the next turn).
 - **KataGo via `katago analysis`** (one JSON query in, one answer out), not
   GTP: it's stateless like our Claude prompts. Japanese rules, because they
   use simple ko and forbid suicide like our engine, so KataGo's moves are
@@ -340,8 +350,10 @@ process), Minitest.
   `ignorePreRootHistory: false` and `includePolicy`, and the move is drawn
   at random in proportion to `humanPolicy` (sampling, not the top choice, is
   what imitates the rank). KataGo's own search decides when to pass, since
-  the human model can pass too early. The chat still shows KataGo's real
-  evaluation. Moves take about as long as full-strength ones (~0.4–2s).
+  the human model can pass too early. A human-like move records KataGo's
+  evaluation of that move (from the search's `moveInfos`), or none if
+  KataGo didn't search it. Moves take about as long as full-strength ones
+  (~0.4–2s). "KataGo's move" plays as the KataGo in the seat to move.
 - **The human SL model lives in `storage/katago/`** (gitignored), not next
   to the Homebrew models: `/opt/homebrew/share/katago` is a symlink into the
   versioned package, so files added there vanish on `brew upgrade`.

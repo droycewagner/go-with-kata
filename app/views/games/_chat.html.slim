@@ -31,4 +31,4 @@ article.chat
               span.leader aria-hidden="true"
               = render "standing", standing: standing
           - if entry.comment.present?
-            .message__body = simple_format(entry.comment)
+            .message__body = plain_text(entry.comment)

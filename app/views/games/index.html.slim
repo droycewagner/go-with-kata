@@ -2,27 +2,29 @@
 
 main.container
   - if @games.any?
-    table.games.striped
-      thead
-        tr
-          th Game
-          th Size
-          th Moves
-          th Result
-          th Last played
-          th Started
-      tbody
-        - @games.each do |game|
-          - result = short_result(game)
+    / Scrolls sideways rather than overflowing the page on narrow screens.
+    .overflow-auto
+      table.games.striped
+        thead
           tr
-            td = link_to "##{game.id}", game, class: "row-link", title: game.result
-            td #{game.board_size}×#{game.board_size}
-            td = game.moves_count
-            td
-              - if result[:winner]
-                => stone_icon(result[:winner])
-                = result[:text]
-              - else
-                span.muted = result[:text]
-            td = game.last_played_at ? l(game.last_played_at, format: :short) : "—"
-            td = l(game.created_at, format: :short)
+            th Game
+            th Size
+            th Moves
+            th Result
+            th Last played
+            th Started
+        tbody
+          - @games.each do |game|
+            - result = short_result(game)
+            tr
+              td = link_to "##{game.id}", game, class: "row-link", title: game.result
+              td #{game.board_size}×#{game.board_size}
+              td = game.moves_count
+              td
+                - if result[:winner]
+                  => stone_icon(result[:winner])
+                  = result[:text]
+                - else
+                  span.muted = result[:text]
+              td = game.last_played_at ? l(game.last_played_at, format: :short) : "—"
+              td = l(game.created_at, format: :short)

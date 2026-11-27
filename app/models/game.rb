@@ -112,33 +112,36 @@ class Game < ApplicationRecord
     messages.find { |message| message.role == "katago" && message.move_number == moves.size }
   end
 
-  # Computer moves (with a comment or KataGo's evaluation) and messages in
-  # game order: a move comes before answers given after it.
+  # Computer moves and messages in game order: a move comes before answers
+  # given after it. (The human's own moves are on the board.)
   def chat_entries
-    commented = moves.select { |move| move.comment.present? || move.evaluation }
-    (commented + messages.to_a).sort_by do |entry|
+    computer_moves = moves.reject { |move| move.player == "human" }
+    (computer_moves + messages.to_a).sort_by do |entry|
       entry.is_a?(Move) ? [ entry.number, 0, entry.created_at ] : [ entry.move_number, 1, entry.created_at ]
     end
   end
 
   def play!(coordinate, player: "human", comment: nil, evaluation: nil)
-    raise Go::IllegalMove, "the game is over" unless playing?
-    raise Go::IllegalMove, "#{thinking_player_name} is still thinking" if thinking? && player != thinking_player
-    raise Go::IllegalMove, "it's #{Move::PLAYER_NAMES[player_for(next_color)]}'s turn" if player == "human" && !human_to_play?
-
-    color = next_color
     coordinate = normalize(coordinate)
-    board.play(color, coordinate) # raises Go::IllegalMove
 
-    move = transaction do
+    # with_lock reloads the game inside a write transaction (SQLite's are
+    # IMMEDIATE), so the checks see the latest state: a resignation or another
+    # move from a request or job that loaded the game earlier.
+    move = with_lock do
+      raise Go::IllegalMove, "the game is over" unless playing?
+      raise Go::IllegalMove, "#{thinking_player_name} is still thinking" if thinking? && player != thinking_player
+      raise Go::IllegalMove, "it's #{Move::PLAYER_NAMES[player_for(next_color)]}'s turn" if player == "human" && !human_to_play?
+
+      color = next_color
+      board.play(color, coordinate) # raises Go::IllegalMove
+
       update!(last_played_at: Time.current, move_error: nil)
-      moves.create!(number: moves.size + 1, color: color, coordinate: coordinate,
+      created = moves.create!(number: moves.size + 1, color: color, coordinate: coordinate,
         player: player, comment: comment, evaluation: evaluation)
+      update!(status: :scoring, scoring_since: Time.current) if two_passes_in_a_row?
+      created
     end
-    if two_passes_in_a_row?
-      update!(status: :scoring, scoring_since: Time.current)
-      ScoreGameJob.perform_later(self)
-    end
+    ScoreGameJob.perform_later(self) if scoring?
     move
   rescue ActiveRecord::RecordNotUnique
     raise Go::IllegalMove, "another move was just played; reload and try again"
@@ -178,6 +181,12 @@ class Game < ApplicationRecord
     color == "black" ? black_player : white_player
   end
 
+  # Who "KataGo's move" plays as: the KataGo seated at the color to move
+  # (it restarts a stalled KataGo turn), or full-strength KataGo for a human.
+  def katago_to_move
+    player_for(next_color).presence_in(KATAGO_PLAYERS) || "katago"
+  end
+
   def human_to_play?
     player_for(next_color) == "human"
   end
@@ -185,6 +194,9 @@ class Game < ApplicationRecord
   # Starts KataGo's turn if it plays the color to move. Call it after a move
   # or a change of players; it does nothing if a turn is already running.
   def continue!(pause: 0.seconds)
+    # The caller's copy may predate a seat change or a released turn lock
+    # from another request or job; decide on the current state.
+    reload
     player = player_for(next_color)
     return unless playing? && player.in?(KATAGO_PLAYERS) && !thinking?
 
@@ -233,11 +245,13 @@ class Game < ApplicationRecord
   end
 
   def resign!
-    raise Go::IllegalMove, "the game is over" unless playing?
-    raise Go::IllegalMove, "#{thinking_player_name} is still thinking" if thinking?
-    color = resigning_color or raise Go::IllegalMove, "only KataGo is playing"
+    with_lock do # see play!
+      raise Go::IllegalMove, "the game is over" unless playing?
+      raise Go::IllegalMove, "#{thinking_player_name} is still thinking" if thinking?
+      color = resigning_color or raise Go::IllegalMove, "only KataGo is playing"
 
-    update!(status: :finished, resigned_by: color, result: "#{opposite(color).capitalize} wins by resignation")
+      update!(status: :finished, resigned_by: color, result: "#{opposite(color).capitalize} wins by resignation")
+    end
   end
 
   # For games that ended without a score: scoring failed, got stuck, or
@@ -250,9 +264,10 @@ class Game < ApplicationRecord
     raise Go::IllegalMove, "the game isn't over" if playing?
     raise Go::IllegalMove, "it's already being counted" unless scoreable?
 
-    # Only succeeds if nobody started counting since we loaded the game, so
-    # two quick clicks can't both start.
-    claimed = Game.where(id: id, scoring_since: scoring_since)
+    # Only succeeds if nobody started or finished counting since we loaded
+    # the game, so two quick clicks can't both start, and a count that just
+    # finished isn't redone.
+    claimed = Game.where(id: id, scoring_since: scoring_since, score: nil)
       .update_all(status: "scoring", scoring_since: Time.current, move_error: nil, updated_at: Time.current)
     raise Go::IllegalMove, "it's already being counted" if claimed.zero?
 

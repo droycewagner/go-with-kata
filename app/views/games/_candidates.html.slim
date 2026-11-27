@@ -1,6 +1,6 @@
 / KataGo's candidates for the player who was to move. While the position is
 / unchanged each move is a button that plays it, like clicking the board.
-- playable = message.current? && !game.thinking?
+- playable = message.current? && game.human_to_play? && !game.thinking?
 - color = message.data["color"]
 table.candidates.striped
   thead

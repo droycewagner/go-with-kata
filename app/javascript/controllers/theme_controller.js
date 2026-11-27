@@ -9,7 +9,13 @@ export default class extends Controller {
     const theme = event.submitter.value
     document.cookie = `theme=${theme}; path=/; max-age=${20 * 365 * 24 * 60 * 60}; samesite=lax`
 
-    const apply = () => { document.documentElement.dataset.theme = theme }
+    // The pressed button is hidden once the theme changes; if it had focus
+    // (keyboard use), hand focus to the button shown in its place.
+    const hadFocus = document.activeElement === event.submitter
+    const apply = () => {
+      document.documentElement.dataset.theme = theme
+      if (hadFocus) this.element.querySelector(`button:not([value="${theme}"])`).focus()
+    }
     const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches
     if (document.startViewTransition && !reduceMotion) {
       document.startViewTransition(apply)

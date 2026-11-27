@@ -168,6 +168,12 @@ class GameTest < ActiveSupport::TestCase
     assert_nil Game.new(status: :finished, result: "Both players passed").winner # not counted
   end
 
+    test "KataGo's move plays as the KataGo in the seat, or at full strength for a human" do
+    assert_equal "katago", @game.katago_to_move
+    @game.update!(black_player: "katago_10k")
+    assert_equal "katago_10k", @game.katago_to_move
+  end
+
     test "komi defaults to 6.5, or 0.5 with a handicap" do
     assert_equal [ 6.5, 0.5 ], [ Game.default_komi(0), Game.default_komi("2") ]
   end
@@ -231,11 +237,45 @@ class GameTest < ActiveSupport::TestCase
     assert_not Game.new(komi: 6.3).valid?
   end
 
-  test "a move that loses a race with another move is rejected cleanly" do
-    @game.moves.load
-    Move.create!(game: @game, number: 1, color: "black", coordinate: "C3")
+  # These tests load the game twice, like two requests (or a request and a
+  # job) holding their own copies.
+  test "a move from an earlier copy of the game sees a resignation made since" do
+    stale = Game.find(@game.id)
+    @game.resign!
 
-    assert_raises(Go::IllegalMove, match: /just played/) { @game.play!("E5") }
+    assert_raises(Go::IllegalMove, match: /over/) { stale.play!("E5") }
+    assert_empty @game.moves.reload
+  end
+
+  test "a move from an earlier copy of the game follows the moves made since" do
+    stale = Game.find(@game.id).tap { it.moves.load }
+    @game.play!("C3")
+
+    assert_equal [ 2, "white" ], stale.play!("E5").then { [ it.number, it.color ] }
+  end
+
+  test "two passes switch to counting in the same transaction as the second pass" do
+    @game.play!("pass")
+    stale = Game.find(@game.id).tap { it.moves.load }
+    @game.play!("pass") # the game is now being counted
+
+    assert_raises(Go::IllegalMove, match: /over/) { stale.play!("E5") }
+  end
+
+  test "a count that finished since the page loaded isn't redone" do
+    @game.update!(status: :scoring, scoring_since: 2.minutes.ago)
+    stale = Game.find(@game.id)
+    @game.update!(status: :finished, score: { "black" => { "total" => 1 }, "white" => { "total" => 2 } })
+
+    assert_raises(Go::IllegalMove, match: /already/) { stale.request_score! }
+    assert @game.reload.finished?
+  end
+
+  test "continue! decides on the current seats, not those of the copy it's called on" do
+    stale = Game.find(@game.id)
+    @game.update!(black_player: "katago")
+
+    assert_enqueued_with(job: ComputerMoveJob, args: [ @game, "katago" ]) { stale.continue! }
   end
 
   test "an unrecognized thinking player doesn't count as thinking" do
