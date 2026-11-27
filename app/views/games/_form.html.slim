@@ -1,0 +1,32 @@
+- players = [ [ "You", "human" ], [ "KataGo", "katago" ] ]
+
+/ An ordinary submit, not Turbo: the dialog holding this form is
+/ turbo-permanent, so a Turbo visit would carry it, still open, to the game.
+= form_with model: game, data: { turbo: false } do |f|
+  - if game.errors.any?
+    p.alert = game.errors.full_messages.to_sentence
+
+  .grid
+    label
+      | Black
+      = f.select :black_player, players
+    label
+      | White
+      = f.select :white_player, players
+
+  .grid
+    label
+      | Board
+      = f.select :board_size, [ [ "9×9", 9 ], [ "13×13", 13 ] ]
+    label
+      | Handicap
+      = f.select :handicap, [ [ "None", 0 ], *Go::Handicap::COUNTS.map { |n| [ "#{n} stones", n ] } ]
+    label
+      | Komi
+      = f.number_field :komi, step: 0.5, placeholder: "Default", aria: { describedby: "komi-hint" }
+      small#komi-hint 6.5, or 0.5 with a handicap
+
+  .form-actions
+    - if local_assigns[:dialog]
+      button.secondary.outline type="button" commandfor=dialog command="close" Cancel
+    = f.submit "Start game"

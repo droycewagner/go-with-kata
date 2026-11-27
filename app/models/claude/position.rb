@@ -27,7 +27,7 @@ module Claude
 
       <<~TEXT
         Board: #{@game.board_size}x#{@game.board_size}. Japanese rules (territory scoring), komi #{@game.komi}.
-        Captures so far: black #{board.captures[:black]}, white #{board.captures[:white]}.
+        #{handicap_note}Captures so far: black #{board.captures[:black]}, white #{board.captures[:white]}.
         Moves so far: #{move_list}
 
         Current position (X = black, O = white):
@@ -37,6 +37,13 @@ module Claude
     end
 
     private
+
+    def handicap_note
+      return "" if @game.handicap.zero?
+
+      "Handicap: #{@game.handicap} black stones (#{@game.handicap_stones.join(", ")}) " \
+        "placed before the first move; white moved first.\n"
+    end
 
     def move_list
       return "none" if @game.moves.empty?

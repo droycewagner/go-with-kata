@@ -2,54 +2,31 @@
 
 section.status
   article.scoreboard
-    - if game.playing?
-      .scoreboard__players
-        - %w[black white].each do |color|
-          - to_play = game.next_color == color
-          div class=[ "player", ("player--to-play" if to_play) ] title=("#{color.capitalize} to play" if to_play)
-            strong
-              => stone_icon(color, label: to_play ? "#{color.capitalize} to play" : color.capitalize)
-              = color.capitalize
-            span.muted
-              | Captures #{board.captures[color.to_sym]}
-              - if color == "white"
-                |  · Komi #{game.komi}
-    - else
+    - unless game.playing?
       p.scoreboard__result
         strong Game over
-        - if game.result
-          | : #{game.result}
+        - winner = game.winner
+        - if winner || game.result
+          span.muted<
+            | ·
+          - if winner
+            =< stone_icon(winner, label: "#{winner.capitalize} wins")
+            - if game.resigned_by
+              |  wins by resignation
+            - else
+              |  +#{format_points(game.winning_margin)}
+          - else
+            =< game.score ? "Draw" : game.result
+
+    .scoreboard__players
+      - %w[black white].each do |color|
+        = render "player", game: game, board: board, color: color
 
     / The board marks the last move, except a pass, which leaves no mark.
     - if game.playing? && last&.pass?
       p.status__line
         => stone_icon(last.color)
         | #{last.color.capitalize} passed
-
-    - if (score = game.score)
-      table.score
-        thead
-          tr
-            th
-            th Black
-            th White
-        tbody
-          tr
-            td Territory
-            td = score["black"]["territory"]
-            td = score["white"]["territory"]
-          tr
-            td Prisoners
-            td = score["black"]["prisoners"]
-            td = score["white"]["prisoners"]
-          tr
-            td Komi
-            td
-            td = format_points(score["komi"])
-          tr.score__total
-            td Total
-            td = format_points(score["black"]["total"])
-            td = format_points(score["white"]["total"])
 
   - if game.scoreable?
     .actions

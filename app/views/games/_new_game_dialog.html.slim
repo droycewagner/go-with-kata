@@ -1,0 +1,10 @@
+/ Opened by the banner's New game button through HTML's command attributes
+/ (no JavaScript); Cancel, Escape, or a click outside closes it. It's
+/ turbo-permanent, so a page refresh (a morph) doesn't close it while it's
+/ being filled in. Opening a dialog focuses its autofocus element: the title
+/ (tabindex -1, so Tab skips it), so no field shows a focus ring.
+dialog#new-game data-turbo-permanent=true closedby="any" aria-labelledby="new-game-title"
+  article
+    header
+      strong#new-game-title tabindex="-1" autofocus=true New game
+    = render "games/form", game: Game.with_defaults, dialog: "new-game"

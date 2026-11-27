@@ -56,4 +56,26 @@ class ComputerMoveJobTest < ActiveJob::TestCase
     assert_equal "katago", @game.reload.thinking_player
     assert @game.thinking?
   end
+
+  test "after its move, KataGo keeps playing a color it controls, after a pause" do
+    @game.update!(black_player: "katago", white_player: "katago")
+    @game.request_move!("katago")
+
+    freeze_time do
+      assert_enqueued_with(job: ComputerMoveJob, args: [ @game, "katago" ], at: Game::AUTOPLAY_PAUSE.from_now) do
+        with_fake_katago("best") { ComputerMoveJob.perform_now(@game, "katago") }
+      end
+    end
+    assert @game.reload.thinking?
+  end
+
+  test "stops after its move when a human plays the next color" do
+    @game.update!(black_player: "katago")
+    @game.request_move!("katago")
+
+    assert_no_enqueued_jobs(only: ComputerMoveJob) do
+      with_fake_katago("best") { ComputerMoveJob.perform_now(@game, "katago") }
+    end
+    assert_not @game.reload.thinking?
+  end
 end

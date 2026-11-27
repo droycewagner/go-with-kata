@@ -1,0 +1,39 @@
+/ One player's card. During play: the color, who plays it (a switch), and
+/ captures; the player to move is highlighted. After the game: who played
+/ it and their total, with the count's breakdown; the winner is highlighted.
+- name = color.capitalize
+- totals = game.score&.dig(color)
+- if game.playing?
+  - highlight = game.next_color == color
+  - title = "#{name} to play" if highlight
+- else
+  - highlight = game.winner == color
+  - title = "#{name} wins" if highlight
+
+div class=[ "player", ("player--highlight" if highlight) ] title=title
+  .player__name
+    strong
+      => stone_icon(color, label: title || name)
+      = game.playing? ? name : Move::PLAYER_NAMES.fetch(game.player_for(color))
+    - if game.playing?
+      / One form, two submit buttons: the clicked one sends its value.
+      = form_with model: game, class: "seat" do |f|
+        div role="group" aria-label="Who plays #{color}"
+          - [ [ "You", "human" ], [ "KataGo", "katago" ] ].each do |label, player|
+            - current = game.player_for(color) == player
+            = f.button label, name: "game[#{color}_player]", value: player,
+                class: ("outline" unless current), aria: { pressed: current }
+    - elsif totals
+      strong.player__total title="Total" = format_points(totals["total"])
+    - elsif game.resigned_by == color
+      span.muted Resigned
+  span.muted
+    - if totals
+      span.nowrap Territory #{totals["territory"]}
+      |  ·
+      span.nowrap< Prisoners #{totals["prisoners"]}
+    - else
+      span.nowrap Captures #{board.captures[color.to_sym]}
+    - if color == "white"
+      |  ·
+      span.nowrap< Komi #{format_points(game.komi)}

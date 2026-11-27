@@ -21,7 +21,7 @@
           class: point_classes(x, y, size),
           form_class: "point-form",
           title: coordinate,
-          disabled: stone.present? || !game.playing? || game.thinking? do
+          disabled: stone.present? || !game.playing? || game.thinking? || !game.human_to_play? do
         - if stone
           span class=[ "stone", "stone--#{stone}", ("last-move" if coordinate == last), ("stone--dead" if dead.include?(coordinate)) ]
         - else

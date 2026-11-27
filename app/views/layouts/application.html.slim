@@ -9,8 +9,11 @@ html
     = csrf_meta_tags
     = csp_meta_tag
 
+    / Not turbo_refreshes_with: it adds to content_for(:head), which is
+    / already printed by this point, so it silently did nothing.
+    = turbo_refresh_method_tag :morph
+    = turbo_refresh_scroll_tag :preserve
     = yield :head
-    = turbo_refreshes_with method: :morph, scroll: :preserve
 
     / Served from app/assets/images so the URL changes whenever the icon does.
     = favicon_link_tag "icon.png", type: "image/png"
@@ -34,5 +37,7 @@ html
           - if content_for?(:breadcrumb)
             li = yield :breadcrumb
         ul
-          li = button_to "New game", games_path, class: "new-game"
+          li
+            button.new-game type="button" commandfor="new-game" command="show-modal" New game
     = yield
+    = render "games/new_game_dialog"

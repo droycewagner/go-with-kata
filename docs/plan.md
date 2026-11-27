@@ -28,15 +28,21 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
     and "KataGo's move".
 11. Claude's answers turn KataGo's suggested moves into inline buttons;
     computer move comments live in the chat.
+12. New-game form (players, 9×9 or 13×13, handicap, komi); KataGo plays
+    either color or both, switchable on the player cards; resign.
 
 ## Next
 
-1. **Player chat.** A form for the player's own messages, answered by
-   Claude with a session per game (one long-lived `claude` process with
-   `--input-format stream-json`; see the decisions in `CLAUDE.md`).
-2. **Automatic opponent.** A per-game setting for which color Claude or
-   KataGo plays; after a human move, request the computer's move
-   automatically. No computer-vs-computer autoplay.
+1. **A beatable opponent.** KataGo's Human SL network (plays like a chosen
+   rank, e.g. 5 kyu; separate download) as a per-game strength setting. At
+   100 visits KataGo is far beyond human strength, and on 9×9 a handicap
+   doesn't close the gap.
+2. **Player chat.** A form for the player's own messages, answered by
+   Claude with a session per game. Decide between one long-lived `claude`
+   process (`--input-format stream-json`, ~1s replies, but idle shutdown and
+   lost on restart) and rebuilding the conversation from the database each
+   time. Each message carries the current position; "Ask Claude" could go
+   through the same session.
 
 ## Later (unordered)
 
@@ -46,8 +52,6 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
     index), and clickable moves are keyed on the move count. After an undo
     and a different move they'd refer to the wrong position. Key them on the
     position (e.g. the last move's id) or clear them on undo.
-  - Before handicap: `Game#next_color` and `GamesHelper#move_color` assume
-    black moves first, and KataGo queries send no `initialStones`.
 - (Should do) Start KataGo in the background when the Rails server boots,
   so the first KataGo move doesn't pay the ~0.9s startup (it then runs
   whenever the server does)
@@ -56,12 +60,10 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
   rework: today the game is just its move list, and an undo would mean
   deleting moves (and their comments, scores, and turn state) cleanly
 - Hints and an evaluation bar for the human player (KataGo)
-- A KataGo network/strength setting per game, including the Human SL network
-  (plays like a human of a chosen rank, e.g. 5 kyu; separate download)
 - Stronger networks (kata1 b28c512 / b40c768) for 13×13 and 19×19, where
   their extra strength shows; they're ~2–4× slower than b18
 - SGF export/import; including past games in Claude's context
-- Undo, resign, handicap and komi options; 13×13 and 19×19 in the UI
+- Undo; 19×19 in the UI (the board needs layout work at that size)
 - Streaming chat replies (`claude -p --output-format stream-json`)
 - Switching Claude to an API key (`anthropic` gem) if the app is ever deployed
 - Nicer board (SVG, or a JS board like WGo.js/Shudan via Stimulus)

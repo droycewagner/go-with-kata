@@ -31,11 +31,18 @@
   margin-bottom: 0.75rem; padding-block: 0; /* Pico pads body > header */
   background: #6f4a2a; color: #f3ead9;
 }
-.topbar nav { --pico-nav-element-spacing-vertical: 0.6rem; }
+.topbar nav { --pico-nav-element-spacing-vertical: 0.75rem; }
 .topbar li { color: rgb(243 234 217 / 0.75); }
-.topbar .brand { color: #fbf6ec; font-weight: bold; text-decoration: none; }
+.topbar .brand { color: #fbf6ec; font-size: 1.15rem; font-weight: bold; text-decoration: none; }
 .topbar .brand:hover { color: #fff; }
-.topbar .new-game { padding: 0.25rem 0.85rem; font-size: 0.9rem; font-weight: bold; }
+/* The name is larger than the breadcrumb beside it; line up their text
+   rather than centering their boxes (Pico's nav default). */
+.topbar nav ul:first-child { align-items: baseline; }
+/* The same size as the game page's buttons. Pico pulls nav buttons up with a
+   negative margin and pads their list item for text links; instead an even
+   padding centers the button and keeps the banner's height. */
+.topbar .new-game { padding: 0.35rem 0.8rem; font-size: inherit; font-weight: bold; margin: 0; }
+.topbar li:has(> .new-game) { padding-block: 0.45rem; }
 
 /* Two overlapping stones as the app's mark (also the favicon). */
 .brand__mark { display: inline-flex; vertical-align: -0.15em; margin-right: 0.45rem; }
@@ -83,6 +90,16 @@ form.button_to button { width: auto; margin-bottom: 0; }
 .games tbody tr:has(.row-link:focus-visible) { outline: 2px solid var(--pico-primary); }
 .games .row-link:focus-visible { outline: none; }
 
+/* ---- New game ---- */
+
+.new-game-form { max-width: 36rem; }
+
+#new-game-title:focus { outline: none; } /* focused on open; see the dialog's markup */
+
+/* Cancel and Start game at the end of the form, right-aligned. */
+.form-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
+.form-actions :is(button, [type="submit"]) { width: auto; margin: 0; }
+
 /* ---- Game page ---- */
 
 /* Two rows: board | panel, then Pass | computer buttons. The panel is exactly
@@ -90,8 +107,10 @@ form.button_to button { width: auto; margin-bottom: 0; }
    the row), so the board and chat end together and the button rows line up.
    Narrow screens stack board, Pass, panel, buttons. */
 .game {
+  container-type: inline-size; /* the board sizes itself from this width (cqi) */
+  --panel-min: 21rem; /* fits both player cards with their switches */
   display: grid;
-  grid-template-columns: max-content minmax(18rem, 30rem);
+  grid-template-columns: max-content minmax(var(--panel-min), 1fr); /* the panel runs to the page edge */
   grid-template-areas: "board panel" "board-actions actions";
   column-gap: 1.5rem;
   row-gap: 0.75rem;
@@ -107,6 +126,7 @@ form.button_to button { width: auto; margin-bottom: 0; }
   }
   .game__panel { contain: none; }
   .chat__log { max-height: 60vh; }
+  .game .board { --room: calc(100cqi - 3rem); } /* stacked: the full width */
 }
 
 /* The panel stacks its parts with one even gap instead of per-part margins. */
@@ -117,7 +137,6 @@ form.button_to button { width: auto; margin-bottom: 0; }
 /* The scoreboard card: both players, the player to move highlighted. */
 .scoreboard { padding: 0.6rem 0.75rem; display: flex; flex-direction: column; gap: 0.5rem; }
 .scoreboard > * { margin: 0; }
-.scoreboard > .score { align-self: flex-start; }
 .scoreboard__players { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
 .player {
   display: flex; flex-direction: column; gap: 0.1rem;
@@ -125,12 +144,20 @@ form.button_to button { width: auto; margin-bottom: 0; }
   border: 1px solid transparent; font-size: 0.9rem;
 }
 .player .muted { font-size: 0.85rem; }
-.player--to-play {
+.player__name { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.5rem; }
+.player__name strong, .player .nowrap { white-space: nowrap; }
+
+/* "You | KataGo" switch on each player card; the pressed one is filled. */
+.seat { margin: 0; }
+.seat [role="group"] { margin: 0; width: auto; }
+.seat button { padding: 0.05rem 0.45rem; font-size: 0.75rem; }
+.player__total { font-size: 1rem; }
+.player--highlight { /* the player to move, or the winner */
   border-color: var(--pico-primary);
   background: color-mix(in srgb, var(--pico-primary) 8%, transparent);
 }
 
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.actions, .board-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .actions .thinking { margin-left: 0.25rem; }
 
 /* Our own spinner in place of Pico's faint aria-busy icon. */
@@ -147,10 +174,6 @@ p.thinking[aria-busy="true"]::before { margin-right: 0.5em; }
 .activity p { margin: 0; }
 .activity:empty { display: none; }
 
-.score { width: auto; font-size: 0.9rem; }
-.score :where(th, td) { padding: 0.2rem 0.6rem; }
-.score td + td, .score th + th { text-align: right; }
-.score__total td { font-weight: bold; }
 
 
 
@@ -160,9 +183,12 @@ p.thinking[aria-busy="true"]::before { margin-right: 0.5em; }
   --wood: linear-gradient(160deg, #e8c47e, #ddb469); /* or a flat #e3bd72 */
   --line: #3b2a14;
   --label: 1.25rem;
-  /* 60px cells when there's room; shrinks to the viewport otherwise. */
+  /* Room for the grid lines: the game's width less the labels and padding
+     (3rem), and beside the panel, its minimum width and the gap (1.5rem). */
+  --room: calc(100cqi - var(--panel-min) - 4.5rem);
+  /* 60px cells when there's room; shrinks to fit otherwise. */
   --cell: min(60px,
-    calc((100vw - 7rem) / var(--size)),
+    calc(var(--room) / var(--size)),
     calc((100svh - 8rem) / var(--size)));
   display: grid;
   grid-template-columns: var(--label) repeat(var(--size), var(--cell)) var(--label);
@@ -245,6 +271,8 @@ p.thinking[aria-busy="true"]::before { margin-right: 0.5em; }
   display: flex; flex-direction: column-reverse; gap: 0.75rem;
 }
 .message__meta { font-size: 0.85rem; margin-bottom: 0.15rem; }
+/* KataGo's evaluation, right-aligned on its move's line. */
+.message__meta .standing { float: right; }
 .message__body > :is(p, div) { margin: 0 0 0.4rem; }
 .message__body > :is(p, div):last-child { margin-bottom: 0; }
 

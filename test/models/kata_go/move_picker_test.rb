@@ -7,7 +7,8 @@ class KataGo::MovePickerTest < ActiveSupport::TestCase
     move = with_fake_katago("best") { KataGo::MovePicker.new(@game).play! }
 
     assert_equal [ "E5", "black", "katago" ], [ move.coordinate, move.color, move.player ]
-    assert_equal "Black's win rate: 62%. White leads by 1.3 points.", move.comment
+    assert_equal({ "win_rate" => 0.62, "score_lead" => -1.3 }, move.evaluation)
+    assert_nil move.comment
   end
 
   test "plays a pass" do
@@ -23,7 +24,7 @@ class KataGo::MovePickerTest < ActiveSupport::TestCase
     ENV["FAKE_KATAGO_LEAD"] = "-0.04"
     move = with_fake_katago("best") { KataGo::MovePicker.new(@game).play! }
 
-    assert_equal "Black's win rate: 62%. The score is even.", move.comment
+    assert_equal({ color: nil, lead: 0, win_rate: 0.5 }, move.standing)
   ensure
     ENV.delete("FAKE_KATAGO_LEAD")
   end

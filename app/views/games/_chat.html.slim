@@ -1,27 +1,31 @@
 / The log is column-reverse (newest entry first in the markup), so browsers
-/ show it scrolled to the newest entry at the bottom without any JavaScript.
+/ show it scrolled to the newest entry at the bottom. The chat controller
+/ keeps the reader's place across refreshes; a new message scrolls to it.
 article.chat
   header Chat
-  .chat__log
+  #chat-log.chat__log data-controller="chat" data-chat-latest-message-value=game.messages.last&.id data-action="scroll->chat#save turbo:before-render@document->chat#save turbo:render@document->chat#restore"
     - game.chat_entries.reverse_each do |entry|
       - if entry.is_a?(Message)
-        .message class="message--#{entry.role}"
+        .message id=dom_id(entry) class="message--#{entry.role}"
           .message__meta
             strong = entry.author_name
             - if entry.move_number.positive?
               span.muted
                 |  · after move #{entry.move_number}
-                =< stone_icon(move_color(entry.move_number))
+                =< stone_icon(game.color_of_move(entry.move_number))
           - if entry.candidates.any?
             = render "candidates", game: game, message: entry
           - else
             .message__body = message_body_with_moves(entry, game)
       - else
-        .message class="message--#{entry.player}"
+        .message id=dom_id(entry) class="message--#{entry.player}"
           .message__meta
             strong = entry.player_name
             span.muted
               |  · move #{entry.number}
               =< stone_icon(entry.color)
               =< entry.pass? ? "pass" : entry.coordinate
-          .message__body = simple_format(entry.comment)
+            - if (standing = entry.standing)
+              = render "standing", standing: standing
+          - if entry.comment.present?
+            .message__body = simple_format(entry.comment)

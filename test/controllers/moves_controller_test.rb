@@ -35,4 +35,22 @@ class MovesControllerTest < ActionDispatch::IntegrationTest
 
     assert_select ".status__line", /Black passed/
   end
+
+  test "KataGo answers a human move when it plays the other color" do
+    @game.update!(white_player: "katago")
+
+    assert_enqueued_with(job: ComputerMoveJob, args: [ @game, "katago" ]) do
+      post game_moves_path(@game), params: { coordinate: "E5" }
+    end
+    assert @game.reload.thinking?
+  end
+
+  test "the human can't move for KataGo's color" do
+    @game.update!(black_player: "katago")
+    post game_moves_path(@game), params: { coordinate: "E5" }
+    follow_redirect!
+
+    assert_select ".alert", /KataGo's turn/
+    assert_empty @game.moves
+  end
 end

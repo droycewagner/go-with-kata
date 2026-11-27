@@ -19,8 +19,18 @@ class ScoresControllerTest < ActionDispatch::IntegrationTest
     })
     get game_path(game)
 
-    assert_select ".status", /Game over: White wins by 0.5/
-    assert_select ".score__total td", text: "6.5"
+    assert_select ".scoreboard__result", /Game over · \+0.5/ do
+      assert_select ".stone--white[title=?]", "White wins"
+    end
+    assert_select ".player--highlight", 1 do
+      assert_select ".stone--white"
+      assert_select ".player__total", text: "6.5"
+      assert_select ".muted", text: /Territory 0 · Prisoners 0 · Komi 6.5/
+    end
+    assert_select ".player:not(.player--highlight)" do
+      assert_select ".player__total", text: "6"
+      assert_select ".muted", text: /Territory 5 · Prisoners 1/
+    end
     assert_select "button.point[title=A9] .stone--dead"
     assert_select ".territory--white", 2
     assert_select "form[action=?]", game_score_path(game), 0

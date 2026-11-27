@@ -1,0 +1,7 @@
+/ Mostly reached when a new game's settings don't validate; the banner's
+/ button opens the same form in a dialog.
+- content_for :title, "New game · Go with Claude"
+- content_for :breadcrumb, "New game"
+
+main.container.new-game-form
+  = render "form", game: @game

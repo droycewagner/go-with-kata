@@ -50,10 +50,12 @@ Update this file and `CLAUDE.local.md` as part of the work, not afterwards:
   notes, with KataGo's suggested moves as inline buttons). Computer move
   comments appear in the chat. The game page has a scoreboard card (players,
   captures, komi, who's to move), a scrolling chat, and the board. The app is
-  called "Go with Claude".
-- Next, in order: the player's own chat messages with a Claude session per
-  game; a per-game setting for which color a computer player plays
-  automatically; move navigation / undo.
+  called "Go with Claude". New games are set up in a dialog (who plays each
+  color, 9×9 or 13×13, handicap, komi); KataGo can play either color or both,
+  switchable during the game from the player cards; players can resign.
+- Next, in order: KataGo's Human SL network as a strength setting (a
+  beatable opponent); the player's own chat messages with a Claude session
+  per game; move navigation / undo.
 - See `docs/plan.md` for the longer roadmap.
 
 ## Stack and commands
@@ -78,6 +80,11 @@ process), Minitest.
   at the bottom, `pass`). KataGo uses the same notation.
 - **Games** store moves; positions are rebuilt by replaying them. `board_size`
   is a column; don't hardcode 9 outside defaults.
+- **Handicap**: fixed placement (`Go::Handicap`, traditional order) as the
+  starting position; white moves first, so a move's color comes from
+  `Game#color_of_move`, never from its parity alone. KataGo gets the stones
+  as `initialStones` with `initialPlayer`; Claude's prompt lists them. Komi
+  left blank defaults to 6.5, or 0.5 with a handicap.
 - **Styling is Pico CSS** (v2, MIT), vendored as
   `vendor/stylesheets/pico.min.css` (no build step) and linked before the
   app's own CSS, so markup stays mostly plain HTML elements. Our CSS
@@ -90,26 +97,50 @@ process), Minitest.
   extra space (`|  to play`).
 - **Board UI**: a CSS grid with one `button_to` form per intersection. After a
   move the controller redirects back and Turbo morphs the page; computer moves
-  arrive via `broadcasts_refreshes` on `Game`. The only JavaScript of our own
-  is the `refresh` Stimulus controller: a stuck turn or count times out
+  arrive via `broadcasts_refreshes` on `Game`. Our own JavaScript is two
+  small Stimulus controllers: `refresh` (a stuck turn or count times out
   without a write, so nothing is broadcast, and the page refreshes itself at
-  `Game#wait_ends_at`.
-  The human's own moves live with the board (click a point; Pass sits under
-  the board, where move navigation will go too); KataGo's move and Ask Claude
-  sit under the chat.
-- **Chat** (`games/_chat`): `Game#chat_entries` merges computer move
-  comments and `Message`s in game order. The log scrolls with no JavaScript:
-  it's `flex-direction: column-reverse` with the newest entry first in the
-  markup, so browsers start it scrolled to the bottom.
+  `Game#wait_ends_at`) and `chat` (below).
+  The human's own moves live with the board (click a point; Pass and Resign
+  sit under the board, where move navigation will go too); KataGo's move and
+  Ask Claude sit under the chat. The board and Pass are disabled while it's
+  KataGo's turn.
+- **Chat** (`games/_chat`): `Game#chat_entries` merges computer moves (with
+  a comment or KataGo's evaluation) and `Message`s in game order. The log is
+  `flex-direction: column-reverse` with the newest entry first in the markup,
+  so browsers start it scrolled to the bottom. The `chat` controller keeps
+  the reader's place when a refresh adds computer moves, and scrolls to the
+  bottom for a new `Message` (Ask KataGo/Claude answers come from a click) or
+  if the reader was already there. Entries have `dom_id`s so the morph
+  matches them.
+- **KataGo's moves** store its evaluation (`moves.evaluation`: win rate and
+  score lead, black's side, as KataGo reports) instead of a sentence;
+  `Move#standing` restates it for the leader and the chat shows it on the
+  move's line like the games list ("○ +1.3 62%").
 - **Game page layout** is a two-row grid: board | scoreboard card and chat, then
   Pass | KataGo's move and Ask Claude. The panel is exactly as tall as the
   board (`contain: size` keeps the chat from growing the row), so the board
   and chat end together and the button rows line up. Narrow screens stack
-  board, Pass, panel, buttons, and the chat gets a max height.
+  board, Pass, panel, buttons, and the chat gets a max height. `.game` is a
+  size container: board cells are sized from its width (`cqi`) less the
+  panel's minimum (`--panel-min`, wide enough for both player cards), so a
+  13×13 board never pushes the panel off the page. The panel takes the rest
+  of the row (`1fr`), so the chat ends level with the banner's New game
+  button.
 - **Computer players**: `Game#request_move!(player)` → `ComputerMoveJob` →
   `Claude::MovePicker` or `KataGo::MovePicker`, which call `Game#play!`.
   `moves.player` records who played each move (`human`, `claude`, `katago`).
   The UI only offers KataGo's move; Claude's move is still supported in code.
+- **Who plays each color**: `games.black_player` / `white_player` (`human`
+  or `katago`; Claude isn't offered, since its moves are KataGo's anyway).
+  `Game#continue!` starts KataGo's turn when it plays the color to move; it's
+  called after a human move, after a computer move (with `AUTOPLAY_PAUSE` so
+  KataGo-vs-KataGo can be followed), and when the players or game change.
+  Switching a color back to "You" stops autoplay after the move in progress.
+  Each card's "You | KataGo" switch is one form with two submit buttons.
+- **Resign**: `Game#resign!` for the human's color (the color to move if
+  both are human); `games.resigned_by` keeps a resigned game out of
+  `scoreable?`, and the games list shows `B+R`/`W+R`.
 - **Ask KataGo**: `Game#post_katago_candidates!` posts a `Message` (role
   `katago`) with KataGo's top 5 candidates in `messages.data`, restated for
   the player to move by `KataGo::Candidates` (Claude's prompts use the same
@@ -137,7 +168,11 @@ process), Minitest.
   detection). The result and a breakdown (territory, prisoners, dead stones)
   are stored in `games.score` (JSON) and drawn on the final board. If scoring
   fails or gets stuck, the game is `scoreable?` and shows a "Count the score"
-  button.
+  button. After the game the scoreboard keeps its two player cards
+  (`games/_player`): "Game over · ○ +2" above them, each card showing who
+  played and their total with the breakdown on its muted line, and the
+  winner's card highlighted like the player to move during play.
+  `Game#winner` / `#winning_margin` serve both this and the games list.
 - **Crosschecks** (`lib/crosscheck/`, local only, not in CI):
   `bin/rails crosscheck:rules` compares our legal moves with GNU Go's on
   random games; `GOSCORER=path/to/goscorer.py bin/rails crosscheck:scoring`
@@ -258,6 +293,27 @@ process), Minitest.
   would still reload fully later, even after navigating elsewhere, and would
   wipe anything typed. The controller's timer stops on `disconnect`, and its
   refresh is a Turbo morph.
+- **Autoplay stops after 2 × board points moves.** Japanese rules use
+  simple ko, so two KataGos could in principle repeat a triple ko forever;
+  real games are far shorter. In a quick test KataGo-vs-KataGo ran at about
+  one move per 2s (the 1.5s pause plus the search).
+- **Refresh morphing is set with `turbo_refresh_method_tag` /
+  `turbo_refresh_scroll_tag` in the layout, not `turbo_refreshes_with`.** The
+  latter adds to `content_for(:head)`, and our layout called it after
+  `yield :head`, so for a long time every refresh was a full replace (page
+  scroll reset, chat jumped to the bottom). A test checks the meta tags.
+- **The New game dialog needs no JavaScript**: the banner button opens it
+  with HTML's `commandfor`/`command="show-modal"`, and Pico styles it. It's
+  `data-turbo-permanent` so a refresh morph (e.g. KataGo moving) doesn't
+  close it mid-edit, which means its form must submit without Turbo
+  (`data-turbo=false`): a Turbo visit would carry the open dialog onto the
+  new game. `games#new` renders the same form as a page, for invalid input.
+  Cancel, Escape, or a click outside closes it (no × button). Opening it
+  focuses the title (`autofocus` plus `tabindex="-1"`), so no field shows a
+  focus ring; checked in Chrome and Firefox. Without `autofocus`, Firefox
+  skips the title and focuses the first button, and `autofocus` on the
+  dialog itself didn't work in Chrome. Being permanent, an open tab keeps
+  its old dialog markup across Turbo visits until a full reload.
 - **Settings use bang readers** (`config.x.claude.max_calls_per_hour!`) so a
   missing setting raises a clear `KeyError` instead of a `nil` comparison.
   Initializers only load at boot; a stale server was the cause once.

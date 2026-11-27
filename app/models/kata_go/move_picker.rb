@@ -1,5 +1,5 @@
 module KataGo
-  # Plays KataGo's top choice, with its evaluation as the comment.
+  # Plays KataGo's top choice, recording its evaluation of the position.
   class MovePicker
     def self.max_duration
       Rails.configuration.x.katago.timeout! + 10.seconds
@@ -15,18 +15,9 @@ module KataGo
       best = analysis.fetch("moveInfos").min_by { |info| info["order"] }
       raise Failed, "KataGo suggested no moves" unless best
 
-      @game.play!(best["move"], player: "katago", comment: evaluation(analysis.fetch("rootInfo")))
-    end
-
-    private
-
-    # KataGo reports from black's point of view (reportAnalysisWinratesAs).
-    def evaluation(root)
-      win_rate = "Black's win rate: #{(root["winrate"] * 100).round}%."
-      lead = root["scoreLead"].round(1)
-      return "#{win_rate} The score is even." if lead.zero?
-
-      "#{win_rate} #{lead.positive? ? "Black" : "White"} leads by #{Go::Score.format_points(lead.abs)} #{"point".pluralize(lead.abs)}."
+      root = analysis.fetch("rootInfo")
+      @game.play!(best["move"], player: "katago",
+        evaluation: { "win_rate" => root["winrate"].round(3), "score_lead" => root["scoreLead"].round(1) })
     end
   end
 end

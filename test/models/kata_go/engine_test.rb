@@ -11,9 +11,18 @@ class KataGo::EngineTest < ActiveSupport::TestCase
     answer = with_fake_katago("best") { KataGo::Engine.new.analyze(@game, max_visits: 50) }
 
     assert_equal({ "rules" => "japanese", "komi" => 6.5, "boardXSize" => 9, "boardYSize" => 9,
+      "initialStones" => [], "initialPlayer" => "B",
       "moves" => [ [ "B", "E5" ], [ "W", "pass" ] ], "maxVisits" => 50 },
       answer["query"].except("id", "includeOwnership"))
     assert_equal [ "C3", "E5" ], answer["moveInfos"].pluck("move")
+  end
+
+  test "sends handicap stones, with white to move first" do
+    game = Game.create!(handicap: 2, komi: 0.5)
+    answer = with_fake_katago("best") { KataGo::Engine.new.analyze(game, max_visits: 50) }
+
+    assert_equal [ [ "B", "G7" ], [ "B", "C3" ] ], answer["query"]["initialStones"]
+    assert_equal "W", answer["query"]["initialPlayer"]
   end
 
   test "answers several queries from one process, in order, returning errors" do

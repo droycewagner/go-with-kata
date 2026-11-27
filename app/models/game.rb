@@ -1,7 +1,11 @@
 class Game < ApplicationRecord
   BOARD_SIZES = [ 9, 13, 19 ].freeze
   COMPUTER_PLAYERS = %w[katago claude].freeze
+  # Who can be set to play a color (Claude can't: its moves are KataGo's).
+  SEAT_PLAYERS = %w[human katago].freeze
   SCORING_TIMEOUT = 1.minute
+  # Between automatic computer moves, so a KataGo-vs-KataGo game can be followed.
+  AUTOPLAY_PAUSE = 1.5.seconds
 
   has_many :moves, -> { order(:number) }, dependent: :destroy
   has_many :messages, -> { order(:id) }, dependent: :destroy
@@ -10,6 +14,8 @@ class Game < ApplicationRecord
   enum :status, { playing: "playing", scoring: "scoring", finished: "finished" }, default: :playing
 
   validates :board_size, inclusion: { in: BOARD_SIZES }
+  validates :handicap, inclusion: { in: [ 0, *Go::Handicap::COUNTS ] }
+  validates :black_player, :white_player, inclusion: { in: SEAT_PLAYERS }
   validates :komi, numericality: true
   validate :komi_is_a_multiple_of_a_half
 
@@ -25,12 +31,36 @@ class Game < ApplicationRecord
     end
   end
 
+  # A new game's form starts with KataGo as white, and komi blank so it
+  # defaults to suit the handicap (see default_komi).
+  def self.with_defaults
+    new(white_player: "katago", komi: nil)
+  end
+
+  # Half a point breaks ties; with a handicap, the stones replace komi.
+  def self.default_komi(handicap)
+    handicap.to_i.zero? ? 6.5 : 0.5
+  end
+
   def board
-    moves.reduce(Go::Board.new(board_size)) { |board, move| board.play(move.color, move.coordinate) }
+    moves.reduce(starting_board) { |board, move| board.play(move.color, move.coordinate) }
+  end
+
+  def handicap_stones
+    Go::Handicap.points(board_size, handicap).map { |point| Go::Coordinate.to_s(point) }
+  end
+
+  # White moves first in a handicap game.
+  def first_color
+    handicap.zero? ? "black" : "white"
+  end
+
+  def color_of_move(number)
+    number.odd? ? first_color : opposite(first_color)
   end
 
   def next_color
-    moves.size.even? ? "black" : "white"
+    color_of_move(moves.size + 1)
   end
 
   def last_move
@@ -77,18 +107,19 @@ class Game < ApplicationRecord
     messages.find { |message| message.role == "katago" && message.move_number == moves.size }
   end
 
-  # Computer players' move comments and Claude's answers in game order: a
-  # move's comment comes before answers given after that move.
+  # Computer moves (with a comment or KataGo's evaluation) and messages in
+  # game order: a move comes before answers given after it.
   def chat_entries
-    commented = moves.select { |move| move.comment.present? }
+    commented = moves.select { |move| move.comment.present? || move.evaluation }
     (commented + messages.to_a).sort_by do |entry|
       entry.is_a?(Move) ? [ entry.number, 0, entry.created_at ] : [ entry.move_number, 1, entry.created_at ]
     end
   end
 
-  def play!(coordinate, player: "human", comment: nil)
+  def play!(coordinate, player: "human", comment: nil, evaluation: nil)
     raise Go::IllegalMove, "the game is over" unless playing?
     raise Go::IllegalMove, "#{thinking_player_name} is still thinking" if thinking? && player != thinking_player
+    raise Go::IllegalMove, "it's KataGo's turn" if player == "human" && !human_to_play?
 
     color = next_color
     coordinate = normalize(coordinate)
@@ -97,7 +128,7 @@ class Game < ApplicationRecord
     move = transaction do
       update!(last_played_at: Time.current, move_error: nil)
       moves.create!(number: moves.size + 1, color: color, coordinate: coordinate,
-        player: player, comment: comment)
+        player: player, comment: comment, evaluation: evaluation)
     end
     if two_passes_in_a_row?
       update!(status: :scoring, scoring_since: Time.current)
@@ -128,14 +159,38 @@ class Game < ApplicationRecord
     Move::PLAYER_NAMES[thinking_player]
   end
 
-  def request_move!(player)
+  def request_move!(player, wait: 0.seconds)
     raise ArgumentError, "unknown computer player #{player.inspect}" unless player.in?(COMPUTER_PLAYERS)
     raise Go::IllegalMove, "the game is over" unless playing?
     raise Go::IllegalMove, "#{thinking_player_name} is already thinking" if thinking?
     ClaudeCall.check_rate_limit! if player == "claude"
 
     claim_turn!(player)
-    ComputerMoveJob.perform_later(self, player)
+    ComputerMoveJob.set(wait: wait).perform_later(self, player)
+  end
+
+  def player_for(color)
+    color == "black" ? black_player : white_player
+  end
+
+  def human_to_play?
+    player_for(next_color) == "human"
+  end
+
+  # Starts KataGo's turn if it plays the color to move. Call it after a move
+  # or a change of players; it does nothing if a turn is already running.
+  def continue!(pause: 0.seconds)
+    return unless playing? && player_for(next_color) == "katago" && !thinking?
+
+    # Japanese rules use simple ko, so two KataGos could repeat a triple ko
+    # forever; a normal game is far shorter than this.
+    if moves.size >= 2 * board_size**2
+      return update!(move_error: "KataGo stopped playing automatically after #{moves.size} moves")
+    end
+
+    request_move!("katago", wait: pause)
+  rescue Go::IllegalMove # another turn started meanwhile
+    nil
   end
 
   # "Ask Claude": Claude's read on the position, posted to the chat. Holds
@@ -150,10 +205,39 @@ class Game < ApplicationRecord
     ClaudeAdviceJob.perform_later(self)
   end
 
+  # The winning color once there's a result: by resignation or by the
+  # count. Nil while playing, for a draw, or when the game wasn't counted.
+  def winner
+    return opposite(resigned_by) if resigned_by
+    return unless score
+
+    margin = score["black"]["total"] - score["white"]["total"]
+    ("black" if margin.positive?) || ("white" if margin.negative?)
+  end
+
+  # Points the winner won by (nil for a resignation or an uncounted game).
+  def winning_margin
+    (score["black"]["total"] - score["white"]["total"]).abs if score
+  end
+
+  # The human player's color; with two humans, the one to move.
+  def resigning_color
+    humans = %w[black white].select { |color| player_for(color) == "human" }
+    humans.one? ? humans.first : (next_color if humans.any?)
+  end
+
+  def resign!
+    raise Go::IllegalMove, "the game is over" unless playing?
+    raise Go::IllegalMove, "#{thinking_player_name} is still thinking" if thinking?
+    color = resigning_color or raise Go::IllegalMove, "only KataGo is playing"
+
+    update!(status: :finished, resigned_by: color, result: "#{opposite(color).capitalize} wins by resignation")
+  end
+
   # For games that ended without a score: scoring failed, got stuck, or
-  # finished before scoring existed.
+  # finished before scoring existed. (A resignation needs no score.)
   def scoreable?
-    score.nil? && (finished? || (scoring? && (scoring_since.nil? || scoring_since < SCORING_TIMEOUT.ago)))
+    score.nil? && resigned_by.nil? && (finished? || (scoring? && (scoring_since.nil? || scoring_since < SCORING_TIMEOUT.ago)))
   end
 
   def request_score!
@@ -197,6 +281,14 @@ class Game < ApplicationRecord
     raise Go::IllegalMove, "another player is already thinking" if claimed.zero?
 
     reload
+  end
+
+  def starting_board
+    Go::Board.new(board_size, stones: Go::Handicap.points(board_size, handicap).to_h { |point| [ point, :black ] })
+  end
+
+  def opposite(color)
+    color == "black" ? "white" : "black"
   end
 
   def normalize(coordinate)

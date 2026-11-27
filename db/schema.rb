@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_27_213516) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_27_221033) do
   create_table "claude_calls", force: :cascade do |t|
     t.integer "game_id"
     t.string "purpose", null: false
@@ -39,6 +39,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_213516) do
     t.json "analysis"
     t.datetime "scoring_since"
     t.integer "moves_count", default: 0, null: false
+    t.integer "handicap", default: 0, null: false
+    t.string "black_player", default: "human", null: false
+    t.string "white_player", default: "human", null: false
+    t.string "resigned_by"
   end
 
   create_table "messages", force: :cascade do |t|
@@ -62,6 +66,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_213516) do
     t.datetime "updated_at", null: false
     t.text "comment"
     t.string "player", default: "human", null: false
+    t.json "evaluation"
     t.index ["game_id", "number"], name: "index_moves_on_game_id_and_number", unique: true
     t.index ["game_id"], name: "index_moves_on_game_id"
   end

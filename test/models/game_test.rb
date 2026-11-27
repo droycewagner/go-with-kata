@@ -101,6 +101,70 @@ class GameTest < ActiveSupport::TestCase
     end
   end
 
+  test "a handicap game starts with black's stones, and white moves first" do
+    game = Game.create!(handicap: 3, komi: 0.5)
+
+    assert_equal %i[black black black], %w[G7 C3 G3].map { |c| game.board.at(c) }
+    assert_equal "white", game.next_color
+    game.play!("C7")
+    assert_equal [ "white", "black" ], [ game.moves.last.color, game.next_color ]
+    assert_equal "white", game.color_of_move(1)
+    assert_raises(Go::IllegalMove) { game.play!("G7") } # occupied by a handicap stone
+  end
+
+  test "continue! asks KataGo only when it plays the color to move" do
+    assert_no_enqueued_jobs(only: ComputerMoveJob) { @game.continue! }
+
+    @game.update!(black_player: "katago")
+    assert_enqueued_with(job: ComputerMoveJob, args: [ @game, "katago" ]) { @game.continue! }
+    assert_no_enqueued_jobs(only: ComputerMoveJob) { @game.continue! } # already thinking
+  end
+
+  test "KataGo stops playing itself after an unreasonably long game" do
+    @game.update!(black_player: "katago", white_player: "katago")
+    (2 * 81).times { |i| Move.create!(game: @game, number: i + 1, color: @game.color_of_move(i + 1), coordinate: "pass") }
+
+    assert_no_enqueued_jobs(only: ComputerMoveJob) { @game.reload.continue! }
+    assert_match(/stopped playing automatically after 162 moves/, @game.move_error)
+  end
+
+  test "resigning ends the game for the human's color, without a score" do
+    @game.update!(white_player: "katago")
+    @game.play!("E5")
+    @game.resign!
+
+    assert @game.finished?
+    assert_equal [ "black", "White wins by resignation" ], [ @game.resigned_by, @game.result ]
+    assert_not @game.scoreable?
+    assert_raises(Go::IllegalMove, match: /over/) { @game.resign! }
+  end
+
+  test "the resigning color is the human's, or the one to move between two humans" do
+    assert_equal "black", @game.resigning_color
+    @game.play!("E5")
+    assert_equal "white", @game.resigning_color
+
+    @game.update!(white_player: "katago")
+    assert_equal "black", @game.resigning_color
+    @game.update!(black_player: "katago")
+    assert_nil @game.resigning_color
+    assert_raises(Go::IllegalMove, match: /only KataGo/) { @game.resign! }
+  end
+
+  test "the winner comes from a resignation or the count" do
+    totals = ->(black, white) { { "black" => { "total" => black }, "white" => { "total" => white } } }
+
+    assert_nil @game.winner # still playing
+    assert_equal [ "white", 2.5 ], Game.new(status: :finished, score: totals[5.0, 7.5]).then { [ it.winner, it.winning_margin ] }
+    assert_equal [ nil, 0 ], Game.new(status: :finished, score: totals[6.0, 6.0]).then { [ it.winner, it.winning_margin ] }
+    assert_equal [ "black", nil ], Game.new(status: :finished, resigned_by: "white").then { [ it.winner, it.winning_margin ] }
+    assert_nil Game.new(status: :finished, result: "Both players passed").winner # not counted
+  end
+
+    test "komi defaults to 6.5, or 0.5 with a handicap" do
+    assert_equal [ 6.5, 0.5 ], [ Game.default_komi(0), Game.default_komi("2") ]
+  end
+
   test "a game in progress can't be counted" do
     assert_raises(Go::IllegalMove, match: /isn't over/) { @game.request_score! }
   end
