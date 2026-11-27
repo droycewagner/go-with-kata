@@ -20,11 +20,12 @@ class MovesControllerTest < ActionDispatch::IntegrationTest
     assert_equal 1, @game.moves.count
   end
 
-  test "passing twice ends the game" do
+  test "passing twice ends the game and starts counting" do
     2.times { post game_moves_path(@game), params: { coordinate: "pass" } }
     follow_redirect!
 
-    assert_select ".status", /Both players passed/
+    assert_select ".status", /Game over/
+    assert_select ".activity", /counting the score/
     assert_select "button.point:not([disabled])", 0
   end
 end

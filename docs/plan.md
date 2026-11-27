@@ -10,22 +10,20 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
    retries for illegal moves, a per-game turn lock, and an hourly call limit.
 3. "KataGo's move": KataGo plays its top choice via `katago analysis`; both
    computer players share one job, controller, and turn lock.
+4. Scoring: after two passes, KataGo's ownership map is counted under
+   Japanese rules; the final board shows territory and dead stones.
 
 ## Next
 
-1. **Scoring.** When both players pass, ask KataGo for ownership
-   (`includeOwnership`) to find dead stones and territory, and record a real
-   result ("White wins by 3.5"). Show dead stones and territory on the final
-   board.
-2. **Claude with KataGo's analysis.** Add KataGo's top candidates (win rate,
+1. **Claude with KataGo's analysis.** Add KataGo's top candidates (win rate,
    score lead, principal variation) to Claude's prompt so it plays and
    explains stronger moves. Open question: does Claude choose among KataGo's
    candidates, or play its own move with KataGo as a reference?
-3. **Chat panel.** `Message` (game, role, body); a form in the side panel;
+2. **Chat panel.** `Message` (game, role, body); a form in the side panel;
    a job that answers through `Claude::Cli` (same call log and limit) with the
    current position and move list in the prompt. Computer move comments
    appear in the chat.
-4. **Automatic opponent.** A per-game setting for which color Claude or
+3. **Automatic opponent.** A per-game setting for which color Claude or
    KataGo plays; after a human move, request the computer's move
    automatically. No computer-vs-computer autoplay.
 

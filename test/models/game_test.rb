@@ -42,15 +42,35 @@ class GameTest < ActiveSupport::TestCase
     assert_equal 1, @game.moves.count
   end
 
-  test "two passes in a row end the game" do
+  test "two passes in a row end the game and start scoring" do
     @game.play!("E5")
     @game.play!("pass")
     assert @game.playing?
 
-    @game.play!("PASS")
-    assert @game.finished?
-    assert_equal "Both players passed", @game.result
-    assert_raises(Go::IllegalMove) { @game.play!("C3") }
+    assert_enqueued_with(job: ScoreGameJob, args: [ @game ]) { @game.play!("PASS") }
+    assert @game.scoring?
+    assert_raises(Go::IllegalMove, match: /over/) { @game.play!("C3") }
+  end
+
+  test "a finished game without a score can be counted again" do
+    @game.update!(status: :finished, result: "Both players passed")
+
+    assert @game.scoreable?
+    assert_enqueued_with(job: ScoreGameJob) { @game.request_score! }
+    assert @game.scoring?
+    assert_raises(Go::IllegalMove, match: /already/) { @game.request_score! }
+  end
+
+  test "a game stuck in scoring can be counted again" do
+    @game.update!(status: :scoring)
+    assert_not @game.scoreable?
+
+    @game.update_columns(updated_at: 2.minutes.ago)
+    assert @game.scoreable?
+  end
+
+  test "a game in progress can't be counted" do
+    assert_raises(Go::IllegalMove, match: /isn't over/) { @game.request_score! }
   end
 
   test "requesting a computer move locks the game and queues the job" do

@@ -1,15 +1,16 @@
 - last = game.last_move
 
 section.status
-  - if game.finished?
-    p
-      strong Game over:
-      |  #{game.result}
-  - else
+  - if game.playing?
     p
       span class="stone-icon stone--#{game.next_color}"
       strong = game.next_color.capitalize
       |  to play
+  - else
+    p
+      strong Game over
+      - if game.result
+        | : #{game.result}
 
   p
     | Move #{game.moves.size}
@@ -17,8 +18,32 @@ section.status
       |  · last: #{last.color} #{last.coordinate}
       - if last.by_computer?
         |  (#{last.player_name})
-  p Captures: black #{board.captures[:black]}, white #{board.captures[:white]}
-  p Komi: #{game.komi}
+
+  - if (score = game.score)
+    table.score
+      tr
+        th
+        th Black
+        th White
+      tr
+        td Territory
+        td = score["black"]["territory"]
+        td = score["white"]["territory"]
+      tr
+        td Prisoners
+        td = score["black"]["prisoners"]
+        td = score["white"]["prisoners"]
+      tr
+        td Komi
+        td
+        td = format_points(score["komi"])
+      tr.score__total
+        td Total
+        td = format_points(score["black"]["total"])
+        td = format_points(score["white"]["total"])
+  - else
+    p Captures: black #{board.captures[:black]}, white #{board.captures[:white]}
+    p Komi: #{game.komi}
 
   - if game.playing?
     .actions
@@ -27,12 +52,17 @@ section.status
       - Game::COMPUTER_PLAYERS.each do |player|
         = button_to "#{Move::PLAYER_NAMES[player]}'s move", game_computer_moves_path(game),
             params: { player: player }, class: "button", disabled: game.thinking?
+  - elsif game.scoreable?
+    .actions
+      = button_to "Count the score", game_score_path(game), class: "button"
 
   .activity
     - if alert
       p.alert = alert
     - elsif game.thinking?
       p.thinking #{game.thinking_player_name} is thinking…
+    - elsif game.scoring? && !game.scoreable?
+      p.thinking KataGo is counting the score…
     - elsif game.move_error.present?
       p.alert = game.move_error
 

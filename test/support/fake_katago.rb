@@ -20,6 +20,11 @@ when "best"
       { order: 0, move: ENV.fetch("FAKE_KATAGO_MOVE", "E5") }
     ]
   )
+when "score"
+  # Top four rows white's, the rest black's (KataGo lists rows from the top).
+  size = query["boardXSize"]
+  reply(rootInfo: { winrate: 0.5, scoreLead: 0 }, moveInfos: [],
+    ownership: Array.new(size * size) { |i| i < 4 * size ? -0.9 : 0.9 })
 when "error" then reply(error: "Illegal move 2: E5")
 when "crash"
   warn "Error: could not load model"

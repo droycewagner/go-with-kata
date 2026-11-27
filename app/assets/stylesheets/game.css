@@ -106,3 +106,16 @@ body { margin: 0; background: #f4f1ea; }
   animation: spin 0.8s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+.stone--dead { opacity: 0.4; }
+
+.territory {
+  position: absolute; inset: 38%; z-index: 2;
+}
+.territory--black { background: #111; }
+.territory--white { background: #fff; box-shadow: 0 0 0 1px #777; }
+
+.score { border-collapse: collapse; margin: 0.5rem 0 1rem; }
+.score th, .score td { padding: 0.2rem 0.9rem 0.2rem 0; text-align: left; }
+.score td + td, .score th + th { text-align: right; }
+.score__total td { border-top: 1px solid #999; font-weight: bold; }

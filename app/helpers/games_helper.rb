@@ -14,4 +14,15 @@ module GamesHelper
     classes << "star" if STAR_POINTS.fetch(size).include?(Go::Coordinate.to_s([ x, y ]))
     classes.join(" ")
   end
+
+  # { "C7" => "black", ... } for a scored game, otherwise empty.
+  def territory_owners(game)
+    return {} unless game.score
+
+    game.score["territory"].flat_map { |owner, coordinates| coordinates.map { |c| [ c, owner ] } }.to_h
+  end
+
+  def format_points(number)
+    number % 1 == 0 ? number.to_i.to_s : number.to_s
+  end
 end

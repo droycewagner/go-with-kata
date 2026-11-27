@@ -5,7 +5,9 @@ Code CLI) and KataGo. A personal Rails 8 app that runs locally.
 
 Either computer player can play the next move for whichever color is up, via
 the "Claude's move" and "KataGo's move" buttons. Claude explains its moves;
-KataGo reports its evaluation.
+KataGo reports its evaluation. When both players pass, KataGo's ownership
+estimate is used to count the game under Japanese rules, and the final board
+shows territory and dead stones.
 
 ## Requirements
 

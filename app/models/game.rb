@@ -5,7 +5,9 @@ class Game < ApplicationRecord
   has_many :moves, -> { order(:number) }, dependent: :destroy
   has_many :claude_calls, dependent: :nullify
 
-  enum :status, { playing: "playing", finished: "finished" }, default: :playing
+  SCORING_TIMEOUT = 1.minute
+
+  enum :status, { playing: "playing", scoring: "scoring", finished: "finished" }, default: :playing
 
   validates :board_size, inclusion: { in: BOARD_SIZES }
   validates :komi, numericality: true
@@ -34,20 +36,23 @@ class Game < ApplicationRecord
   end
 
   def play!(coordinate, player: "human", comment: nil)
-    raise Go::IllegalMove, "the game is over" if finished?
+    raise Go::IllegalMove, "the game is over" unless playing?
     raise Go::IllegalMove, "#{thinking_player_name} is still thinking" if thinking? && player != thinking_player
 
     color = next_color
     coordinate = normalize(coordinate)
     board.play(color, coordinate) # raises Go::IllegalMove
 
-    transaction do
-      move = moves.create!(number: moves.size + 1, color: color, coordinate: coordinate,
-        player: player, comment: comment)
+    move = transaction do
       update!(move_error: nil) if move_error?
-      update!(status: :finished, result: "Both players passed") if two_passes_in_a_row?
-      move
+      moves.create!(number: moves.size + 1, color: color, coordinate: coordinate,
+        player: player, comment: comment)
     end
+    if two_passes_in_a_row?
+      update!(status: :scoring)
+      ScoreGameJob.perform_later(self)
+    end
+    move
   rescue ActiveRecord::RecordNotUnique
     raise Go::IllegalMove, "another move was just played; reload and try again"
   end
@@ -62,7 +67,7 @@ class Game < ApplicationRecord
 
   def request_move!(player)
     raise ArgumentError, "unknown computer player #{player.inspect}" unless player.in?(COMPUTER_PLAYERS)
-    raise Go::IllegalMove, "the game is over" if finished?
+    raise Go::IllegalMove, "the game is over" unless playing?
     raise Go::IllegalMove, "#{thinking_player_name} is already thinking" if thinking?
     ClaudeCall.check_rate_limit! if player == "claude"
 
@@ -74,6 +79,30 @@ class Game < ApplicationRecord
 
     reload
     ComputerMoveJob.perform_later(self, player)
+  end
+
+  # For games that ended without a score: scoring failed, got stuck, or
+  # finished before scoring existed.
+  def scoreable?
+    score.nil? && (finished? || (scoring? && updated_at < SCORING_TIMEOUT.ago))
+  end
+
+  def request_score!
+    raise Go::IllegalMove, "the game isn't over" if playing?
+    raise Go::IllegalMove, "it's already being counted" unless scoreable?
+
+    # Only succeeds if the game hasn't changed since we loaded it, so two
+    # quick clicks can't both start counting.
+    claimed = Game.where(id: id, updated_at: updated_at)
+      .update_all(status: "scoring", move_error: nil, updated_at: Time.current)
+    raise Go::IllegalMove, "it's already being counted" if claimed.zero?
+
+    reload
+    ScoreGameJob.perform_later(self)
+  end
+
+  def scoring_failed!(message)
+    update!(status: :finished, result: "Both players passed", move_error: message)
   end
 
   def finish_turn!(error: nil)

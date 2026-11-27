@@ -38,10 +38,11 @@ Update this file and `CLAUDE.local.md` as part of the work, not afterwards:
 ## Status
 
 - Done: rules engine, playable board, Claude and KataGo can each play the next
-  move for either color on request ("Claude's move" / "KataGo's move").
-- Next, in order: score finished games with KataGo's ownership map; give
-  Claude KataGo's analysis in its prompt; the chat panel; a per-game setting
-  for which color a computer player plays automatically.
+  move for either color on request ("Claude's move" / "KataGo's move"),
+  scoring with KataGo's ownership map when both players pass.
+- Next, in order: give Claude KataGo's analysis in its prompt; the chat
+  panel; a per-game setting for which color a computer player plays
+  automatically.
 - See `docs/plan.md` for the longer roadmap.
 
 ## Stack and commands
@@ -75,6 +76,12 @@ process), Minitest.
 - **Computer players**: `Game#request_move!(player)` → `ComputerMoveJob` →
   `Claude::MovePicker` or `KataGo::MovePicker`, which call `Game#play!`.
   `moves.player` records who played each move (`human`, `claude`, `katago`).
+- **Scoring**: two passes in a row set the game to `scoring` and queue
+  `ScoreGameJob` → `KataGo::Scorer`, which asks for KataGo's ownership map
+  and counts it with `Go::Score` (plain Ruby, Japanese rules). The result and
+  a breakdown (territory, prisoners, dead stones) are stored in `games.score`
+  (JSON) and drawn on the final board. If scoring fails or gets stuck, the
+  game is `scoreable?` and shows a "Count the score" button.
 - **External programs** run through `Subprocess.run` (`lib/subprocess.rb`):
   input on stdin, a timeout that kills the process group, never a shell.
 - **Tests** use `test/support/fake_claude.rb` and `fake_katago.rb` in place of
@@ -119,6 +126,16 @@ process), Minitest.
   long-lived process (supervision, reloading) isn't worth it yet. Search is
   GPU-bound; 200 visits (~3s/move here) is already far beyond human strength
   on 9×9.
+- **Scoring counts the map ourselves** instead of using KataGo's `scoreLead`,
+  so the breakdown and the board markings agree with the result. A point
+  belongs to a side at ownership ≥ 0.5 (black) or ≤ −0.5 (white); anything in
+  between (seki, neutral points) counts for nobody. A stone on a point the
+  other side owns is dead: it's a prisoner, and its point is territory.
+  KataGo's ownership list starts at the top-left corner (verified with a
+  lopsided position).
+- **Scoring runs in a job, not under the turn lock**: the game's status
+  (`playing` → `scoring` → `finished`) already blocks moves, and a stuck
+  `scoring` state becomes retryable after a minute.
 - **Settings use bang readers** (`config.x.claude.max_calls_per_hour!`) so a
   missing setting raises a clear `KeyError` instead of a `nil` comparison.
   Initializers only load at boot; a stale server was the cause once.

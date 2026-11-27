@@ -12,4 +12,4 @@ main.page
         li
           = link_to "Game ##{game.id}", game
           |  · #{game.board_size}×#{game.board_size} · #{pluralize(game.moves.size, "move")}
-          |  · #{game.finished? ? game.result : "in progress"}
+          |  · #{game.result || (game.playing? ? "in progress" : "counting the score")}
