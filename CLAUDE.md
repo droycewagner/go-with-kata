@@ -1,63 +1,119 @@
 # go-server
 
-A small personal web app for playing the game of Go against Claude, with a chat
-panel beside the board. Runs locally; Claude is reached through the Claude Code
-CLI (`claude -p`) using the owner's Claude subscription.
-
-See `docs/plan.md` for the build plan and the reasoning behind the design.
+A small personal web app for playing Go against computer opponents (Claude and
+KataGo) in the browser, with a chat panel planned beside the board. Runs
+locally. Claude is reached through the Claude Code CLI using the owner's
+subscription; KataGo runs as a local program.
 
 ## Rules for Claude in this repo
 
-- **Never run git or gh commands.** The owner does all version control
-  (init, add, commit, branch, push, PRs). This is also enforced by a deny rule in
-  `.claude/settings.json`. When a chunk of work is ready, say so and suggest a
-  commit message instead.
-- The owner is an experienced Rails developer. Prefer plain Rails 8 conventions
-  and defaults over cleverness; keep code easy to read. Explain anything that
-  departs from standard Rails.
-- Ask before adding gems, npm/importmap packages, or new external services.
-- Keep changes small and runnable; run the tests before saying something works.
+- **Never run git or gh commands.** The owner does all version control. This
+  is also enforced by a deny rule in `.claude/settings.json`. When a chunk of
+  work is ready, say so and suggest a commit message.
+- The owner is an experienced Rails developer. Prefer plain Rails 8
+  conventions and defaults over cleverness; keep code easy to read. Explain
+  anything that departs from standard Rails.
+- Keep code self-documenting. Comment only what the code can't say (a
+  non-obvious rule, a reason, a gotcha).
+- Ask before adding gems, importmap packages, or new external services.
+- Keep changes small and runnable; run the tests, RuboCop, and Brakeman before
+  saying something works.
+- Changes to `config/initializers/` or gems need a server restart; tell the
+  owner when that's the case.
 
-## Stack
+## Keeping these notes current
 
-- Ruby on Rails 8, SQLite, Hotwire (Turbo + Stimulus), importmap, Propshaft
-- Solid Queue (background jobs) and Solid Cable (Turbo Stream broadcasts)
-- Minitest
+Update this file and `CLAUDE.local.md` as part of the work, not afterwards:
 
-## Commands
+- **This file** (committed): what the project is, conventions, the current
+  status and next steps, and the *reasons* behind non-obvious decisions
+  (especially ones that were measured or learned the hard way). If a decision
+  changes, update its entry rather than adding a contradicting one.
+- **`CLAUDE.local.md`** (gitignored): anything specific to the owner's machine
+  or personal workflow: local paths, installed versions, timings measured
+  here, how to drive the app from Claude's shell, troubleshooting notes.
+- Also keep `README.md` (setup and configuration) and `docs/plan.md` (the
+  roadmap) accurate.
 
-Claude's shell doesn't load the owner's mise activation, so prefix commands
-with `mise exec --` (e.g. `mise exec -- bin/rails test`). The owner runs the
-dev server in their own terminal; to try the app, start a temporary server on
-another port (e.g. 3001) and stop it afterwards.
+## Status
 
-- `bin/setup`: install dependencies and prepare the database
-- `bin/dev`: run the app at http://localhost:3000
-- `bin/rails test`: run the test suite
+- Done: rules engine, playable board, Claude and KataGo can each play the next
+  move for either color on request ("Claude's move" / "KataGo's move").
+- Next, in order: score finished games with KataGo's ownership map; give
+  Claude KataGo's analysis in its prompt; the chat panel; a per-game setting
+  for which color a computer player plays automatically.
+- See `docs/plan.md` for the longer roadmap.
 
-## Domain conventions
+## Stack and commands
 
-- The Go rules engine is plain Ruby under `app/models/go/` with no Rails
-  dependencies. The server is the source of truth for legality; the browser
-  only renders the board and sends clicks.
-- Coordinates use GTP style: columns `A`–`T` skipping `I`, rows numbered from
-  1 at the bottom (so `A1` is the bottom-left corner on any board size). A pass
-  is `pass`.
-- Games store their move list; board positions are derived by replaying moves.
-- Board size is a column on `Game` (9 for now). Don't hardcode 9 outside
-  defaults.
+Rails 8.1 on Ruby 4, SQLite, Hotwire (Turbo + Stimulus), importmap, Propshaft,
+Solid Queue/Cable (dev uses the async adapters, so jobs run in the server
+process), Minitest.
 
-## Claude integration
+- `bin/setup`, `bin/dev` (http://localhost:3000), `bin/rails test`,
+  `bin/rubocop`, `bin/brakeman`
+- The owner runs the dev server in their own terminal. To try the app, start
+  a temporary server on another port and stop it afterwards (see
+  `CLAUDE.local.md`).
 
-- All calls to Claude go through a single wrapper class, so the transport
-  (CLI now, maybe the Anthropic API later) can be swapped in one place.
-- Run `claude -p` with tools disabled and with a working directory outside this
-  repo, so it doesn't load this file or touch the project.
-- Prompts are rebuilt from the database each time (game state, move list, chat
-  history) rather than relying on a long-lived CLI session.
-- Claude's moves are validated by the rules engine. An illegal move is sent
-  back with the reason (3 attempts in all); after that the turn fails with an
-  error. Claude never passes unless it chose to.
-- Every CLI call goes through `Claude::Cli`, which logs it as a `ClaudeCall`
-  and refuses once `max_calls_per_hour` is reached (`config/initializers/claude.rb`).
-  Tests use `test/support/fake_claude.rb` instead of the real CLI.
+## Architecture
+
+- **Rules engine** (`app/models/go/`): plain Ruby, no Rails. `Go::Board` is
+  immutable; `play` returns a new board and raises `Go::IllegalMove`. The
+  server is the source of truth for legality; the browser only renders.
+- **Coordinates**: GTP style everywhere (columns `A`–`T` skipping `I`, row 1
+  at the bottom, `pass`). KataGo uses the same notation.
+- **Games** store moves; positions are rebuilt by replaying them. `board_size`
+  is a column; don't hardcode 9 outside defaults.
+- **Board UI**: a CSS grid with one `button_to` form per intersection. After a
+  move the controller redirects back and Turbo morphs the page; computer moves
+  arrive via `broadcasts_refreshes` on `Game`. No JavaScript of our own.
+- **Computer players**: `Game#request_move!(player)` → `ComputerMoveJob` →
+  `Claude::MovePicker` or `KataGo::MovePicker`, which call `Game#play!`.
+  `moves.player` records who played each move (`human`, `claude`, `katago`).
+- **External programs** run through `Subprocess.run` (`lib/subprocess.rb`):
+  input on stdin, a timeout that kills the process group, never a shell.
+- **Tests** use `test/support/fake_claude.rb` and `fake_katago.rb` in place of
+  the real programs (`with_fake_claude` / `with_fake_katago`), so CI needs
+  neither installed.
+
+## Decisions and why
+
+- **Claude via the CLI, not the API or Agent SDK.** The owner's subscription
+  only works through Claude Code; the Agent SDK is TypeScript/Python only and
+  built for tool-using agents. Everything goes through `Claude::Cli`, so
+  switching to an API key and the `anthropic` gem later is a one-file change.
+- **Claude is locked down per call**: `--tools ""`, no MCP or slash commands,
+  no session persistence, run from `tmp/claude/` so it never sees this repo.
+  The reply format is enforced with `--json-schema` (checked by the CLI)
+  rather than a custom tool.
+- **Prompts are rebuilt from the database each time** instead of resuming a
+  CLI session, so we control exactly what Claude sees. This is the basis for
+  adding game context and past games later.
+- **Illegal Claude moves**: sent back with the reason, 3 attempts in all, then
+  the turn fails with a message. Claude never passes unless it chose to: an
+  automatic pass could end the game. Transport errors (overloaded, timeout)
+  are not retried automatically; every turn starts with a click.
+- **Runaway protection** is layered rather than one clever limiter: one
+  computer turn per game, at most 3 Claude calls per turn, a per-call timeout
+  and `--max-budget-usd`, and an hourly cap (300) counted from the
+  `claude_calls` log. A call is logged *before* it runs, so in-flight calls
+  count. 300/hour allows a brisk game plus chat; a serial runaway is capped by
+  call latency (~5s) anyway.
+- **Turn lock**: claiming a turn is a compare-and-swap on `thinking_since`
+  (`UPDATE … WHERE thinking_since = <value we read>`), so double clicks can't
+  start two turns. A lock expires after the picker's `max_duration` (derived
+  from its timeout settings) in case the server died mid-turn.
+- **KataGo via `katago analysis`** (one JSON query in, one answer out), not
+  GTP: it's stateless like our Claude prompts. Japanese rules, because they
+  use simple ko and forbid suicide like our engine, so KataGo's moves are
+  always legal for us.
+- **A new KataGo process per request**: startup measured at ~0.8s, so a
+  long-lived process (supervision, reloading) isn't worth it yet. Search is
+  GPU-bound; 200 visits (~3s/move here) is already far beyond human strength
+  on 9×9.
+- **Settings use bang readers** (`config.x.claude.max_calls_per_hour!`) so a
+  missing setting raises a clear `KeyError` instead of a `nil` comparison.
+  Initializers only load at boot; a stale server was the cause once.
+- **Own rules engine, no gem**: the Ruby Go gems are unmaintained, and this is
+  the code most worth being able to read.

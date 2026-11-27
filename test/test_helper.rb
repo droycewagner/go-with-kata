@@ -6,13 +6,16 @@ module ActiveSupport
   class TestCase
     parallelize(workers: :number_of_processors)
 
-    FAKE_CLAUDE = Rails.root.join("test/support/fake_claude.rb").to_s
+    # Point Claude::Cli or KataGo::Engine at test/support/fake_*.rb for the block.
+    def with_fake_claude(mode, **settings, &block) = with_fake(:claude, mode, **settings, &block)
+    def with_fake_katago(mode, **settings, &block) = with_fake(:katago, mode, model: "fake.bin.gz", **settings, &block)
 
-    # Points Claude::Cli at test/support/fake_claude.rb for the block.
-    def with_fake_claude(mode, **settings)
-      config = Rails.configuration.x.claude
+    private
+
+    def with_fake(program, mode, **settings)
+      config = Rails.configuration.x.public_send(program)
       original = config.to_h
-      config.command = [ RbConfig.ruby, FAKE_CLAUDE, mode ]
+      config.command = [ RbConfig.ruby, Rails.root.join("test/support/fake_#{program}.rb").to_s, mode ]
       settings.each { |key, value| config[key] = value }
       yield
     ensure

@@ -85,13 +85,19 @@ body { margin: 0; background: #f4f1ea; }
 }
 
 .actions { display: flex; gap: 0.5rem; }
+
+/* Reserves a line so "thinking…" and alerts don't push the page around. */
+.activity { min-height: 2.75rem; margin-top: 0.75rem; }
+.activity p { margin: 0; }
 .actions form { margin: 0; }
 .button:disabled { opacity: 0.5; cursor: default; }
 
-.claude-comment {
+.comment {
   margin: 1rem 0; padding: 0.5rem 0.75rem;
-  border-left: 3px solid #c96442; background: white;
+  border-left: 3px solid #888; background: white;
 }
+.comment--claude { border-left-color: #c96442; }
+.comment--katago { border-left-color: #3a6ea5; }
 
 .thinking::before {
   content: ""; display: inline-block; width: 0.8em; height: 0.8em;

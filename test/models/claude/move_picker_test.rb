@@ -22,8 +22,8 @@ class Claude::MovePickerTest < ActiveSupport::TestCase
     cli = FakeCli.new({ "move" => "e5", "comment" => "  Taking   the center. " })
     move = Claude::MovePicker.new(@game, cli: cli).play!
 
-    assert_equal [ "E5", "black", true, "Taking the center." ],
-      [ move.coordinate, move.color, move.by_claude, move.comment ]
+    assert_equal [ "E5", "black", "claude", "Taking the center." ],
+      [ move.coordinate, move.color, move.player, move.comment ]
   end
 
   test "describes the position and whose turn it is" do

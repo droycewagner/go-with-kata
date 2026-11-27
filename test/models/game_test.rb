@@ -53,35 +53,50 @@ class GameTest < ActiveSupport::TestCase
     assert_raises(Go::IllegalMove) { @game.play!("C3") }
   end
 
-  test "requesting a Claude move locks the game and queues the job" do
-    assert_enqueued_with(job: ClaudeMoveJob, args: [ @game ]) { @game.request_claude_move! }
+  test "requesting a computer move locks the game and queues the job" do
+    assert_enqueued_with(job: ComputerMoveJob, args: [ @game, "katago" ]) { @game.request_move!("katago") }
 
-    assert @game.claude_thinking?
-    assert_raises(Go::IllegalMove, match: /already thinking/) { @game.request_claude_move! }
-    assert_raises(Go::IllegalMove, match: /still thinking/) { @game.play!("E5") }
+    assert @game.thinking?
+    assert_equal "KataGo", @game.thinking_player_name
+    assert_raises(Go::IllegalMove, match: /KataGo is already thinking/) { @game.request_move!("claude") }
+    assert_raises(Go::IllegalMove, match: /KataGo is still thinking/) { @game.play!("E5") }
+    assert_nothing_raised { @game.play!("E5", player: "katago") }
   end
 
-  test "a Claude turn that never finished expires" do
-    @game.update!(claude_requested_at: (Claude::MovePicker.max_duration + 1.minute).ago)
+  test "a turn that never finished expires" do
+    @game.update!(thinking_player: "claude", thinking_since: (Claude::MovePicker.max_duration + 1.minute).ago)
 
-    assert_not @game.claude_thinking?
-    assert_nothing_raised { @game.request_claude_move! }
+    assert_not @game.thinking?
+    assert_nothing_raised { @game.request_move!("katago") }
   end
 
-  test "Claude can't move in a finished game or past the rate limit" do
+  test "finishing a turn unlocks the game and keeps any error" do
+    @game.request_move!("claude")
+    @game.finish_turn!(error: "API Error: 529 Overloaded")
+
+    assert_not @game.thinking?
+    assert_equal "Claude couldn't move: API Error: 529 Overloaded", @game.move_error
+  end
+
+  test "computer players can't move in a finished game, and Claude respects its rate limit" do
     with_fake_claude("move", max_calls_per_hour: 0) do
-      assert_raises(Claude::RateLimited) { @game.request_claude_move! }
+      assert_raises(Claude::RateLimited) { @game.request_move!("claude") }
+      assert_nothing_raised { @game.request_move!("katago") }
     end
 
     @game.update!(status: :finished)
-    assert_raises(Go::IllegalMove, match: /over/) { @game.request_claude_move! }
+    assert_raises(Go::IllegalMove, match: /over/) { @game.request_move!("katago") }
   end
 
-  test "a move clears Claude's last error" do
-    @game.update!(claude_error: "API Error: 529 Overloaded")
+  test "rejects unknown computer players" do
+    assert_raises(ArgumentError) { @game.request_move!("gnugo") }
+  end
+
+  test "a move clears the last error" do
+    @game.update!(move_error: "KataGo couldn't move: timeout")
     @game.play!("E5")
 
-    assert_nil @game.reload.claude_error
+    assert_nil @game.reload.move_error
   end
 
   test "accepts pass with stray whitespace" do

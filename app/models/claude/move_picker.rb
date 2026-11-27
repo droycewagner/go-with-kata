@@ -42,7 +42,7 @@ module Claude
         move = reply["move"].to_s.strip
 
         begin
-          return @game.play!(move, by_claude: true, comment: reply["comment"].to_s.squish.truncate(MAX_COMMENT_LENGTH))
+          return @game.play!(move, player: "claude", comment: reply["comment"].to_s.squish.truncate(MAX_COMMENT_LENGTH))
         rescue Go::IllegalMove => e
           rejected << [ move, e.message ]
         end

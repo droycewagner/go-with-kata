@@ -1,5 +1,6 @@
 class Game < ApplicationRecord
   BOARD_SIZES = [ 9, 13, 19 ].freeze
+  COMPUTER_PLAYERS = %w[claude katago].freeze
 
   has_many :moves, -> { order(:number) }, dependent: :destroy
   has_many :claude_calls, dependent: :nullify
@@ -9,6 +10,14 @@ class Game < ApplicationRecord
   validates :board_size, inclusion: { in: BOARD_SIZES }
 
   broadcasts_refreshes
+
+  def self.move_picker(player)
+    case player.to_s
+    when "claude" then Claude::MovePicker
+    when "katago" then KataGo::MovePicker
+    else raise ArgumentError, "unknown computer player #{player.inspect}"
+    end
+  end
 
   def board
     moves.reduce(Go::Board.new(board_size)) { |board, move| board.play(move.color, move.coordinate) }
@@ -22,9 +31,9 @@ class Game < ApplicationRecord
     moves.last
   end
 
-  def play!(coordinate, by_claude: false, comment: nil)
+  def play!(coordinate, player: "human", comment: nil)
     raise Go::IllegalMove, "the game is over" if finished?
-    raise Go::IllegalMove, "Claude is still thinking" if claude_thinking? && !by_claude
+    raise Go::IllegalMove, "#{thinking_player_name} is still thinking" if thinking? && player != thinking_player
 
     color = next_color
     coordinate = normalize(coordinate)
@@ -32,34 +41,40 @@ class Game < ApplicationRecord
 
     transaction do
       move = moves.create!(number: moves.size + 1, color: color, coordinate: coordinate,
-        by_claude: by_claude, comment: comment)
-      update!(claude_error: nil) if claude_error?
+        player: player, comment: comment)
+      update!(move_error: nil) if move_error?
       update!(status: :finished, result: "Both players passed") if two_passes_in_a_row?
       move
     end
   end
 
-  def claude_thinking?
-    claude_requested_at.present? && claude_requested_at > Claude::MovePicker.max_duration.ago
+  def thinking?
+    thinking_since.present? && thinking_since > Game.move_picker(thinking_player).max_duration.ago
   end
 
-  def request_claude_move!
-    raise Go::IllegalMove, "the game is over" if finished?
-    ClaudeCall.check_rate_limit!
+  def thinking_player_name
+    Move::PLAYER_NAMES[thinking_player]
+  end
 
-    # A single UPDATE, so two quick clicks can't both start a turn. A turn
-    # that never finished (e.g. the server was killed) expires.
-    claimed = Game.where(id: id)
-      .where("claude_requested_at IS NULL OR claude_requested_at < ?", Claude::MovePicker.max_duration.ago)
-      .update_all(claude_requested_at: Time.current, claude_error: nil, updated_at: Time.current)
-    raise Go::IllegalMove, "Claude is already thinking" if claimed.zero?
+  def request_move!(player)
+    raise ArgumentError, "unknown computer player #{player.inspect}" unless player.in?(COMPUTER_PLAYERS)
+    raise Go::IllegalMove, "the game is over" if finished?
+    raise Go::IllegalMove, "#{thinking_player_name} is already thinking" if thinking?
+    ClaudeCall.check_rate_limit! if player == "claude"
+
+    # Only succeeds if nobody else claimed the turn since we loaded this game,
+    # so two quick clicks can't both start one.
+    claimed = Game.where(id: id, thinking_since: thinking_since)
+      .update_all(thinking_since: Time.current, thinking_player: player, move_error: nil, updated_at: Time.current)
+    raise Go::IllegalMove, "another player is already thinking" if claimed.zero?
 
     reload
-    ClaudeMoveJob.perform_later(self)
+    ComputerMoveJob.perform_later(self, player)
   end
 
-  def finish_claude_turn!(error: nil)
-    update!(claude_requested_at: nil, claude_error: error)
+  def finish_turn!(error: nil)
+    message = "#{thinking_player_name} couldn't move: #{error}" if error
+    update!(thinking_since: nil, thinking_player: nil, move_error: message)
   end
 
   private

@@ -1,13 +1,45 @@
 # go-server
 
-Play Go against Claude in the browser. A personal Rails 8 app; see
-`docs/plan.md` for the roadmap and `CLAUDE.md` for conventions.
+Play Go in the browser against computer opponents: Claude (through the Claude
+Code CLI) and KataGo. A personal Rails 8 app that runs locally.
+
+Either computer player can play the next move for whichever color is up, via
+the "Claude's move" and "KataGo's move" buttons. Claude explains its moves;
+KataGo reports its evaluation.
+
+## Requirements
+
+- Ruby (version in `.ruby-version`)
+- For Claude: the [Claude Code](https://claude.com/claude-code) CLI, signed
+  in (`claude` on your `PATH`)
+- For KataGo: `brew install katago` (the Homebrew package includes neural
+  network models)
+
+Neither is needed to run the tests.
 
 ## Setup
-
-Requires Ruby (see `.ruby-version`) and, for playing against Claude, the
-Claude Code CLI signed in to your account.
 
     bin/setup     # install gems, prepare the database
     bin/dev       # http://localhost:3000
     bin/rails test
+
+## Configuration
+
+Defaults live in `config/initializers/claude.rb` and
+`config/initializers/katago.rb` (restart the server after changing them).
+Environment variables override the main ones:
+
+| Variable | Default | |
+|---|---|---|
+| `CLAUDE_MODEL` | `opus` | Model alias or ID passed to `claude --model` |
+| `CLAUDE_COMMAND` | `claude` | Path to the Claude Code CLI |
+| `KATAGO_MODEL` | newest `/opt/homebrew/share/katago/kata1-*.bin.gz` | KataGo network file |
+| `KATAGO_COMMAND` | `katago` | Path to KataGo |
+
+Limits on Claude: 90s per call, `--max-budget-usd 0.50` per call, 3 attempts
+per move, 300 calls per hour (counted in the `claude_calls` table). KataGo
+searches 200 visits per move with a 30s timeout; engine settings are in
+`config/katago/analysis.cfg` and logs go to `log/katago/`.
+
+See `docs/plan.md` for the roadmap and `CLAUDE.md` for conventions and design
+decisions.

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_27_171106) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_27_172953) do
   create_table "claude_calls", force: :cascade do |t|
     t.integer "game_id"
     t.string "purpose", null: false
@@ -30,8 +30,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_171106) do
     t.string "result"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.datetime "claude_requested_at"
-    t.string "claude_error"
+    t.datetime "thinking_since"
+    t.string "move_error"
+    t.string "thinking_player"
   end
 
   create_table "moves", force: :cascade do |t|
@@ -41,8 +42,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_171106) do
     t.string "coordinate", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.boolean "by_claude", default: false, null: false
     t.text "comment"
+    t.string "player", default: "human", null: false
     t.index ["game_id", "number"], name: "index_moves_on_game_id_and_number", unique: true
     t.index ["game_id"], name: "index_moves_on_game_id"
   end
