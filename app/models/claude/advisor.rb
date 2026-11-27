@@ -34,7 +34,8 @@ module Claude
       reply = @cli.call(prompt(position), system_prompt: SYSTEM_PROMPT, schema: SCHEMA, purpose: "advice", game: @game)
 
       @game.messages.create!(role: "claude", body: reply["reply"].to_s.strip.truncate(MAX_LENGTH),
-        move_number: @game.moves.size)
+        move_number: @game.moves.size,
+        data: { "color" => position.color, "katago_moves" => position.katago_moves })
     end
 
     def prompt(position)

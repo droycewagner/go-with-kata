@@ -51,8 +51,9 @@ form.button_to button { width: auto; margin-bottom: 0; }
 
 :is(.actions, .board-actions) button { padding: 0.35rem 0.8rem; }
 
-/* Outline buttons fill in on hover (Pico only darkens the outline). */
-:is(.actions, .board-actions) button.outline:not(:disabled):is(:hover, :focus-visible) {
+/* Outline buttons fill in on hover (Pico only darkens the outline). This has
+   to out-rank Pico's own hover rule, which includes an [aria-current] test. */
+:is(.actions, .board-actions, .candidates, .message__body) button.outline:not(:disabled):is(:hover, :focus-visible) {
   --pico-background-color: var(--pico-primary-background);
   --pico-border-color: var(--pico-primary-background);
   --pico-color: var(--pico-primary-inverse);
@@ -66,7 +67,9 @@ form.button_to button { width: auto; margin-bottom: 0; }
 /* ---- Games list ---- */
 
 .games td, .games th { white-space: nowrap; }
-.games thead th {
+
+/* Shared by the games list and KataGo's candidates in the chat. */
+:is(.games, .candidates) thead th {
   background: color-mix(in srgb, var(--pico-color) 8%, var(--pico-background-color));
   border-bottom: 1px solid var(--pico-muted-border-color);
 }
@@ -107,8 +110,25 @@ form.button_to button { width: auto; margin-bottom: 0; }
 }
 
 /* The panel stacks its parts with one even gap instead of per-part margins. */
-.status { display: flex; flex-direction: column; align-items: flex-start; gap: 0.9rem; margin-bottom: 0.9rem; }
+.status { display: flex; flex-direction: column; gap: 0.9rem; margin-bottom: 0.9rem; }
 .status > * { margin: 0; }
+.status > :not(.scoreboard) { align-self: flex-start; }
+
+/* The scoreboard card: both players, the player to move highlighted. */
+.scoreboard { padding: 0.6rem 0.75rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.scoreboard > * { margin: 0; }
+.scoreboard > .score { align-self: flex-start; }
+.scoreboard__players { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.player {
+  display: flex; flex-direction: column; gap: 0.1rem;
+  padding: 0.35rem 0.6rem; border-radius: var(--pico-border-radius);
+  border: 1px solid transparent; font-size: 0.9rem;
+}
+.player .muted { font-size: 0.85rem; }
+.player--to-play {
+  border-color: var(--pico-primary);
+  background: color-mix(in srgb, var(--pico-primary) 8%, transparent);
+}
 
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .actions .thinking { margin-left: 0.25rem; }
@@ -225,5 +245,17 @@ p.thinking[aria-busy="true"]::before { margin-right: 0.5em; }
   display: flex; flex-direction: column-reverse; gap: 0.75rem;
 }
 .message__meta { font-size: 0.85rem; margin-bottom: 0.15rem; }
-.message__body p { margin: 0 0 0.4rem; }
-.message__body p:last-child { margin-bottom: 0; }
+.message__body > :is(p, div) { margin: 0 0 0.4rem; }
+.message__body > :is(p, div):last-child { margin-bottom: 0; }
+
+.candidates { width: auto; font-size: 0.85rem; margin: 0; }
+.candidates :where(th, td) { padding: 0.15rem 0.5rem; white-space: nowrap; }
+.candidates td + td, .candidates th + th { text-align: right; }
+.candidates td:last-child, .candidates th:last-child { text-align: left; }
+.candidates .candidate { padding: 0.05rem 0.45rem; font-size: 0.85rem; white-space: nowrap; }
+
+/* KataGo's suggested moves inside Claude's answers, as inline buttons. */
+.message__body form.button_to { display: inline; }
+.message__body .inline-move {
+  padding: 0 0.3rem; font-size: 0.85em; line-height: 1.3; vertical-align: 0.05em;
+}

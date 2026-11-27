@@ -28,4 +28,11 @@ class MovesControllerTest < ActionDispatch::IntegrationTest
     assert_select ".activity", /counting the score/
     assert_select "button.point:not([disabled])", 0
   end
+
+  test "a pass is announced, since it leaves no mark on the board" do
+    post game_moves_path(@game), params: { coordinate: "pass" }
+    follow_redirect!
+
+    assert_select ".status__line", /Black passed/
+  end
 end

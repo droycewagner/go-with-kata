@@ -5,8 +5,9 @@ Claude (through the Claude Code CLI) to talk the position through. A personal
 Rails 8 app that runs locally.
 
 "KataGo's move" plays KataGo's choice for whichever color is up, with its
-evaluation. "Ask Claude" posts Claude's read on the position to the game's
-chat, using KataGo's analysis as context; it doesn't play. When both players pass, KataGo's ownership
+evaluation. "Ask KataGo" lists its top candidate moves in the game's chat;
+click one to play it. "Ask Claude" posts Claude's read on the position, using
+KataGo's analysis as context; it doesn't play. When both players pass, KataGo's ownership
 estimate is used to count the game under Japanese rules, and the final board
 shows territory and dead stones.
 

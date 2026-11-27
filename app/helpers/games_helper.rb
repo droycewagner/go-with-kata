@@ -43,6 +43,34 @@ module GamesHelper
     { text: "#{winner[0].upcase}+#{format_points(margin.abs)}", winner: winner }
   end
 
+  COORDINATE = /\b[A-HJ-T](?:1[0-9]|[1-9])\b/
+
+  # Claude's answer as paragraphs, with each of KataGo's suggested moves it
+  # mentions as a button that plays it, while the position is unchanged.
+  def message_body_with_moves(message, game)
+    moves = message.current? && !game.thinking? ? message.katago_moves : []
+    return simple_format(message.body) if moves.empty?
+
+    html = message.body.split(/(#{COORDINATE})/o).map do |piece|
+      next ERB::Util.html_escape(piece) unless moves.include?(piece)
+
+      button_to piece, game_moves_path(game), params: { coordinate: piece },
+        class: "inline-move outline", title: "Play #{piece} for #{message.data["color"]}"
+    end.join
+
+    # Safe: every piece of Claude's text was escaped above. Paragraphs are
+    # divs because a <p> can't contain the buttons' forms (the browser would
+    # close it at the first one).
+    simple_format(html.html_safe, {}, sanitize: false, wrapper_tag: "div")
+  end
+
+  # A score lead from the mover's point of view: "+1.2", "−0.5", "0".
+  def format_lead(lead)
+    return "0" if lead.zero?
+
+    "#{lead.positive? ? "+" : "−"}#{format_points(lead.abs)}"
+  end
+
   def format_points(number)
     number % 1 == 0 ? number.to_i.to_s : number.to_s
   end

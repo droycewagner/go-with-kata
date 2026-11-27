@@ -7,12 +7,15 @@ article.chat
       - if entry.is_a?(Message)
         .message class="message--#{entry.role}"
           .message__meta
-            strong = entry.role == "claude" ? "Claude" : "You"
+            strong = entry.author_name
             - if entry.move_number.positive?
               span.muted
                 |  · after move #{entry.move_number}
                 =< stone_icon(move_color(entry.move_number))
-          .message__body = simple_format(entry.body)
+          - if entry.candidates.any?
+            = render "candidates", game: game, message: entry
+          - else
+            .message__body = message_body_with_moves(entry, game)
       - else
         .message class="message--#{entry.player}"
           .message__meta

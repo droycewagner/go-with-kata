@@ -1,0 +1,26 @@
+/ KataGo's candidates for the player who was to move. While the position is
+/ unchanged each move is a button that plays it, like clicking the board.
+- playable = message.current? && !game.thinking?
+- color = message.data["color"]
+table.candidates.striped
+  thead
+    tr
+      th aria-label="Move"
+      th Win
+      th Score
+      th Line
+  tbody
+    - message.candidates.each do |candidate|
+      tr
+        td
+          - if playable
+            = button_to game_moves_path(game), params: { coordinate: candidate["move"] },
+                class: "candidate outline", title: "Play #{candidate["move"]} for #{color}" do
+              => candidate["move"]
+              = stone_icon(color)
+          - else
+            => candidate["move"]
+            = stone_icon(color)
+        td #{(candidate["win_rate"] * 100).round}%
+        td = format_lead(candidate["score_lead"])
+        td.muted = candidate["line"].join(" ")

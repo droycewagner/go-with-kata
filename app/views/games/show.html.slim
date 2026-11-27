@@ -20,6 +20,8 @@ main.game.container
     .actions
       = button_to "KataGo's move", game_computer_moves_path(@game), params: { player: "katago" },
           class: "outline", disabled: @game.thinking?
+      = button_to "Ask KataGo", game_katago_candidates_path(@game), class: "outline",
+          disabled: @game.thinking? || @game.katago_candidates_entry.present?
       = button_to "Ask Claude", game_advice_path(@game), class: "outline", disabled: @game.thinking?
       - if @game.thinking?
         - label = "#{@game.thinking_player_name} is thinking…"

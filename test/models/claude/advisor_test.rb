@@ -34,6 +34,7 @@ class Claude::AdvisorTest < ActiveSupport::TestCase
 
     assert_equal [ "claude", "White should approach from C3.\n\nE5 is strong.", 1 ],
       [ message.role, message.body, message.move_number ]
+    assert_equal({ "color" => "white", "katago_moves" => [ "C3" ] }, message.data)
     assert_equal 1, @game.moves.count
     assert_equal [ "advice" ], cli.purposes
   end

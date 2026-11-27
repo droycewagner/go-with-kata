@@ -94,7 +94,7 @@ process), Minitest.
   comments and `Message`s in game order. The log scrolls with no JavaScript:
   it's `flex-direction: column-reverse` with the newest entry first in the
   markup, so browsers start it scrolled to the bottom.
-- **Game page layout** is a two-row grid: board | status and chat, then
+- **Game page layout** is a two-row grid: board | scoreboard card and chat, then
   Pass | KataGo's move and Ask Claude. The panel is exactly as tall as the
   board (`contain: size` keeps the chat from growing the row), so the board
   and chat end together and the button rows line up. Narrow screens stack
@@ -103,9 +103,17 @@ process), Minitest.
   `Claude::MovePicker` or `KataGo::MovePicker`, which call `Game#play!`.
   `moves.player` records who played each move (`human`, `claude`, `katago`).
   The UI only offers KataGo's move; Claude's move is still supported in code.
+- **Ask KataGo**: `Game#post_katago_candidates!` posts a `Message` (role
+  `katago`) with KataGo's top 5 candidates in `messages.data`, restated for
+  the player to move. It runs in the request (about a second, or instant from
+  the saved analysis). While the position is unchanged, each candidate in the
+  chat is a button that plays it (`Message#current?`); older tables stay as
+  plain text.
 - **Ask Claude**: `Game#request_advice!` → `ClaudeAdviceJob` →
   `Claude::Advisor`, which posts a `Message` (role `claude`, with the move
-  number it refers to). It holds the same turn lock as a computer move so
+  number it refers to, and in `data` the KataGo moves Claude was shown).
+  While the position is unchanged, those moves are inline buttons in the
+  answer (`message_body_with_moves`); other coordinates stay text. It holds the same turn lock as a computer move so
   the position can't change under the answer. `Claude::Position` builds the
   position description (board, moves, KataGo's candidates) shared by every
   Claude prompt.

@@ -28,8 +28,9 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     assert_select "button.point[title=A1]"
     assert_select "button.point[title=J9]"
     assert_select ".status .stone--black[title=?]", "Black to play"
-    assert_select ".actions button", 2
-    assert_select ".actions button", text: "Ask Claude"
+    assert_select ".scoreboard .player--to-play", /Black/
+    assert_select ".scoreboard .player", /White.*Komi 6.5/m
+    assert_equal [ "KataGo's move", "Ask KataGo", "Ask Claude" ], css_select(".actions button").map { |b| b.text.strip }
   end
 
   test "occupied points are disabled and show a stone" do
@@ -45,8 +46,7 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     game.play!("E5", player: "katago", comment: "Black's win rate: 55%.")
     get game_path(game)
 
-    assert_select ".status p", /Move 1: E5 by KataGo/
-    assert_select ".status p .stone--black[title=?]", "Black"
+    assert_select ".status__line", 0 # the board marks the last move
     assert_select ".chat .message--katago .message__meta", /KataGo · move 1\s+E5/
     assert_select ".chat .message--katago .message__body", text: "Black's win rate: 55%."
   end

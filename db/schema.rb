@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_27_204740) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_27_211102) do
   create_table "claude_calls", force: :cascade do |t|
     t.integer "game_id"
     t.string "purpose", null: false
@@ -46,6 +46,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_204740) do
     t.integer "move_number", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.json "data"
+    t.index ["game_id", "move_number"], name: "index_messages_one_katago_entry_per_position", unique: true, where: "role = 'katago'"
     t.index ["game_id"], name: "index_messages_on_game_id"
   end
 

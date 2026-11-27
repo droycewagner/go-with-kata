@@ -19,6 +19,9 @@ module Claude
 
     def color = @game.next_color
 
+    # The moves KataGo suggested for the player to move, best first.
+    def katago_moves = candidates.map { |info| info["move"] }
+
     def to_s
       board = @game.board
 
@@ -51,12 +54,13 @@ module Claude
 
     # KataGo reports from black's point of view; restate it for the player
     # to move.
-    def katago_notes
-      return "" unless @analysis
-
-      candidates = Array(@analysis["moveInfos"])
+    def candidates
+      Array(@analysis&.dig("moveInfos"))
         .select { |info| info["move"] && info["winrate"] && info["scoreLead"] }
         .sort_by { |info| info["order"] }.first(KATAGO_CANDIDATES)
+    end
+
+    def katago_notes
       return "" if candidates.empty?
 
       lines = candidates.each_with_index.map do |info, i|

@@ -52,6 +52,36 @@ class Game < ApplicationRecord
     answer
   end
 
+  # "Ask KataGo": its top candidates for the player to move, posted to the
+  # chat once per position. Uses the saved analysis when it can.
+  def post_katago_candidates!(engine: KataGo::Engine.new, limit: 5)
+    return katago_candidates_entry if katago_candidates_entry
+
+    color = next_color
+    candidates = Array(katago_analysis(engine: engine)["moveInfos"])
+      .select { |info| info["move"] && info["winrate"] && info["scoreLead"] }
+      .sort_by { |info| info["order"] }.first(limit)
+      .map do |info|
+        black = color == "black"
+        { "move" => info["move"],
+          "win_rate" => (black ? info["winrate"] : 1 - info["winrate"]).round(3),
+          "score_lead" => (black ? info["scoreLead"] : -info["scoreLead"]).round(1),
+          "visits" => info["visits"],
+          "line" => Array(info["pv"]).first(6) }
+      end
+
+    messages.create!(role: "katago", move_number: moves.size, data: { "color" => color, "candidates" => candidates },
+      body: "Top moves for #{color}: #{candidates.map { |c| c["move"] }.join(", ")}")
+  rescue ActiveRecord::RecordNotUnique # a simultaneous request posted it first
+    messages.reset
+    katago_candidates_entry
+  end
+
+  # KataGo's candidates already in the chat for the current position, if any.
+  def katago_candidates_entry
+    messages.find { |message| message.role == "katago" && message.move_number == moves.size }
+  end
+
   # Computer players' move comments and Claude's answers in game order: a
   # move's comment comes before answers given after that move.
   def chat_entries

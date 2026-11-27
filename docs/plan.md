@@ -21,6 +21,7 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
    board that fits narrow screens, chat-shaped right column.
 9. "Ask Claude" replaces "Claude's move": Claude's read on the position,
    posted to the chat (`Message`); the app is now "Go with Claude".
+10. "Ask KataGo": top candidates in the chat, clickable to play.
 
 ## Next
 
