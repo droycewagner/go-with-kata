@@ -1,11 +1,10 @@
 class Game < ApplicationRecord
   BOARD_SIZES = [ 9, 13, 19 ].freeze
   COMPUTER_PLAYERS = %w[claude katago].freeze
+  SCORING_TIMEOUT = 1.minute
 
   has_many :moves, -> { order(:number) }, dependent: :destroy
   has_many :claude_calls, dependent: :nullify
-
-  SCORING_TIMEOUT = 1.minute
 
   enum :status, { playing: "playing", scoring: "scoring", finished: "finished" }, default: :playing
 

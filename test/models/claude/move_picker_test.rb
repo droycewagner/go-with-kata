@@ -60,4 +60,12 @@ class Claude::MovePickerTest < ActiveSupport::TestCase
 
     assert_equal Claude::MovePicker::MAX_COMMENT_LENGTH, move.comment.length
   end
+
+  test "doesn't retry when the game itself refuses the move" do
+    cli = FakeCli.new({ "move" => "E5", "comment" => "" })
+    @game.define_singleton_method(:play!) { |*, **| raise Go::IllegalMove, "the game is over" }
+
+    assert_raises(Go::IllegalMove, match: /over/) { Claude::MovePicker.new(@game, cli: cli).play! }
+    assert_equal 1, cli.prompts.size
+  end
 end

@@ -10,8 +10,11 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
    retries for illegal moves, a per-game turn lock, and an hourly call limit.
 3. "KataGo's move": KataGo plays its top choice via `katago analysis`; both
    computer players share one job, controller, and turn lock.
-4. Scoring: after two passes, KataGo's ownership map is counted under
-   Japanese rules; the final board shows territory and dead stones.
+4. Scoring: after two passes, KataGo's ownership map decides dead stones and
+   a Ruby port of goscorer counts under Japanese rules (seki, false eyes); the
+   final board shows territory and dead stones.
+5. Verification: crosschecks against GNU Go (legal moves) and the original
+   goscorer (scoring); Sabaki's rule test cases.
 
 ## Next
 
@@ -29,11 +32,20 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
 
 ## Later (unordered)
 
+- Move navigation buttons (|< < > >|): during play they take moves back
+  (undo, as a learning aid); after the game they only replay. Needs some
+  rework: today the game is just its move list, and an undo would mean
+  deleting moves (and their comments, scores, and turn state) cleanly
 - Hints and an evaluation bar for the human player (KataGo)
-- A human-like KataGo network for a weaker, rank-matched opponent
+- A KataGo network/strength setting per game, including the Human SL network
+  (plays like a human of a chosen rank, e.g. 5 kyu; separate download)
+- Stronger networks (kata1 b28c512 / b40c768) for 13×13 and 19×19, where
+  their extra strength shows; they're ~2–4× slower than b18
 - SGF export/import; including past games in Claude's context
 - Undo, resign, handicap and komi options; 13×13 and 19×19 in the UI
 - Streaming chat replies (`claude -p --output-format stream-json`)
-- A long-lived KataGo process if per-request startup becomes noticeable
+- Sub-second KataGo moves: a long-lived process saves ~0.9s per query, and
+  ~100 visits (still far beyond human on 9×9) brings a move to ~1s (timings in
+  CLAUDE.local.md); keep more visits for scoring
 - Switching Claude to an API key (`anthropic` gem) if the app is ever deployed
 - Nicer board (SVG, or a JS board like WGo.js/Shudan via Stimulus)

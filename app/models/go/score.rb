@@ -1,23 +1,30 @@
 module Go
-  # Japanese (territory) counting. `ownership` maps each [x, y] to a value from
-  # -1 (white's) to 1 (black's), e.g. KataGo's estimate. A stone on a point
-  # the other side clearly owns is dead; points near 0 (seki, dame) are neutral.
+  # Japanese (territory) counting once the dead stones are known. Territory
+  # comes from Go::TerritoryScoring, which handles seki (no territory) and
+  # false eyes (must be filled, so not territory). Dead stones are prisoners
+  # and the points under them are territory.
   class Score
-    THRESHOLD = 0.5
+    COLORS = { TerritoryScoring::BLACK => :black, TerritoryScoring::WHITE => :white }.freeze
 
     attr_reader :dead_stones, :territory
 
-    def initialize(board, ownership, komi:)
+    # dead_stones: [x, y] points; points without a stone are ignored.
+    def initialize(board, dead_stones:, komi:)
       @board = board
       @komi = komi.to_d
       @dead_stones = { black: [], white: [] }
-      @territory = { black: [], white: [] }
-
-      ownership.each do |point, value|
-        owner = owner(value) or next
+      dead_stones.each do |point|
         stone = board.at(point)
-        @dead_stones[stone] << point if stone && stone != owner
-        @territory[owner] << point if stone.nil? || stone != owner
+        @dead_stones[stone] << point if stone
+      end
+
+      @territory = { black: [], white: [] }
+      dead = @dead_stones.values.flatten(1).to_set
+      TerritoryScoring.call(stones_grid, dead_grid(dead)).each_with_index do |row, i|
+        row.each_with_index do |loc, x|
+          owner = COLORS[loc.is_territory_for]
+          @territory[owner] << [ x, board.size - 1 - i ] if owner
+        end
       end
     end
 
@@ -49,9 +56,15 @@ module Go
 
     private
 
-    def owner(value)
-      if value >= THRESHOLD then :black
-      elsif value <= -THRESHOLD then :white
+    # Grids for TerritoryScoring: [y][x] with the top row first.
+    def stones_grid
+      value = { black: TerritoryScoring::BLACK, white: TerritoryScoring::WHITE, nil => TerritoryScoring::EMPTY }
+      @board.rows.map { |row| row.map { |stone| value.fetch(stone) } }
+    end
+
+    def dead_grid(dead)
+      Array.new(@board.size) do |i|
+        Array.new(@board.size) { |x| dead.include?([ x, @board.size - 1 - i ]) }
       end
     end
 

@@ -1,23 +1,45 @@
 module KataGo
-  # Runs one query through `katago analysis`, KataGo's JSON interface, and
-  # returns its answer as a Hash. See KataGo's docs/Analysis_Engine.md.
+  # Runs queries through `katago analysis`, KataGo's JSON interface (see its
+  # docs/Analysis_Engine.md).
   class Engine
     def initialize(config = Rails.configuration.x.katago)
       @config = config
     end
 
-    def analyze(game, max_visits: @config.max_visits!, include_ownership: false)
-      query = {
-        id: "query",
+    def self.query(board_size:, komi:, moves:, max_visits:, include_ownership: false)
+      {
         rules: "japanese",
-        komi: game.komi.to_f,
-        boardXSize: game.board_size,
-        boardYSize: game.board_size,
-        moves: game.moves.map { |m| [ m.color == "black" ? "B" : "W", m.coordinate ] },
+        komi: komi.to_f,
+        boardXSize: board_size,
+        boardYSize: board_size,
+        moves: moves.map { |color, coordinate| [ color.to_s[0].upcase, coordinate ] },
         maxVisits: max_visits,
         includeOwnership: include_ownership
       }
-      parse(run(query.to_json + "\n"))
+    end
+
+    def analyze(game, max_visits: @config.max_visits!, include_ownership: false)
+      query = Engine.query(board_size: game.board_size, komi: game.komi,
+        moves: game.moves.map { |m| [ m.color, m.coordinate ] },
+        max_visits: max_visits, include_ownership: include_ownership)
+      answer = answers([ query ]).first
+      raise Failed, answer["error"] if answer["error"]
+
+      answer
+    end
+
+    # Runs several queries in one KataGo process and returns the final answer
+    # to each, in order. Answers that are errors are returned, not raised.
+    def answers(queries, timeout: @config.timeout!)
+      queries = queries.each_with_index.map { |query, i| query.merge(id: i.to_s) }
+      output = run(queries.map(&:to_json).join("\n") + "\n", timeout)
+      by_id = output.stdout.lines.filter_map { |line| parse_json(line) }
+        .reject { |answer| answer["isDuringSearch"] }
+        .index_by { |answer| answer["id"] }
+
+      queries.map do |query|
+        by_id[query[:id]] or raise Failed, output.stderr.lines.last&.strip.presence || "KataGo gave no answer"
+      end
     end
 
     private
@@ -29,22 +51,19 @@ module KataGo
         "-override-config", "logDir=#{log_dir}" ]
     end
 
-    def run(input)
+    def run(input, timeout)
       dir = Rails.root.join("tmp/katago").tap(&:mkpath)
-      Subprocess.run(arguments, input: input, timeout: @config.timeout!, chdir: dir)
+      Subprocess.run(arguments, input: input, timeout: timeout, chdir: dir)
     rescue Subprocess::Timeout
-      raise Failed, "KataGo didn't answer within #{@config.timeout!.inspect}"
+      raise Failed, "KataGo didn't answer within #{timeout.inspect}"
     rescue Errno::ENOENT
       raise Failed, "couldn't run #{Array(@config.command!).first.inspect}; is KataGo installed?"
     end
 
-    def parse(output)
-      answer = output.stdout.lines.filter_map { |line| JSON.parse(line) rescue nil }
-        .find { |reply| reply["id"] == "query" && !reply["isDuringSearch"] }
-      raise Failed, output.stderr.lines.last&.strip.presence || "KataGo gave no answer" unless answer
-      raise Failed, answer["error"] if answer["error"]
-
-      answer
+    def parse_json(line)
+      JSON.parse(line)
+    rescue JSON::ParserError
+      nil
     end
   end
 end

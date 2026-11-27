@@ -16,6 +16,16 @@ class KataGo::EngineTest < ActiveSupport::TestCase
     assert_equal [ "C3", "E5" ], answer["moveInfos"].pluck("move")
   end
 
+  test "answers several queries from one process, in order, returning errors" do
+    queries = [ 9, 13 ].map { |size| KataGo::Engine.query(board_size: size, komi: 6.5, moves: [], max_visits: 1) }
+
+    answers = with_fake_katago("best") { KataGo::Engine.new.answers(queries) }
+    assert_equal [ 9, 13 ], answers.map { |a| a["query"]["boardXSize"] }
+
+    answers = with_fake_katago("error") { KataGo::Engine.new.answers(queries) }
+    assert_equal [ "Illegal move 2: E5" ] * 2, answers.pluck("error")
+  end
+
   test "raises KataGo's error for a bad query" do
     assert_raises(KataGo::Failed, match: /Illegal move/) do
       with_fake_katago("error") { KataGo::Engine.new.analyze(@game) }
@@ -44,5 +54,11 @@ class KataGo::EngineTest < ActiveSupport::TestCase
         KataGo::Engine.new.analyze(@game)
       end
     end
+  end
+
+  test "accepts colors as words, letters, or symbols" do
+    moves = [ [ "black", "A1" ], [ :white, "B1" ], [ "B", "C1" ], [ "w", "D1" ] ]
+
+    assert_equal %w[B W B W], KataGo::Engine.query(board_size: 9, komi: 6.5, moves: moves, max_visits: 1)[:moves].map(&:first)
   end
 end

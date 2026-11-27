@@ -11,16 +11,24 @@ module Subprocess
 
   def run(args, input:, timeout:, chdir:)
     Open3.popen3(*args, chdir: chdir.to_s, pgroup: true) do |stdin, stdout, stderr, wait|
+      # Writing in a thread keeps the timeout in force even if the process
+      # stops reading; a process that exits early just leaves input unread.
+      writer = Thread.new do
+        stdin.write(input)
+      rescue Errno::EPIPE
+        nil
+      ensure
+        stdin.close
+      end
       out = Thread.new { stdout.read }
       err = Thread.new { stderr.read }
-      stdin.write(input)
-      stdin.close
 
       unless wait.join(timeout)
         kill(wait.pid)
-        [ wait, out, err ].each(&:join)
+        [ wait, writer, out, err ].each(&:join)
         raise Timeout, "no answer within #{timeout.inspect}"
       end
+      writer.join
       Result.new(out.value, err.value, wait.value)
     end
   end

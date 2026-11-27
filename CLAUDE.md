@@ -77,11 +77,18 @@ process), Minitest.
   `Claude::MovePicker` or `KataGo::MovePicker`, which call `Game#play!`.
   `moves.player` records who played each move (`human`, `claude`, `katago`).
 - **Scoring**: two passes in a row set the game to `scoring` and queue
-  `ScoreGameJob` → `KataGo::Scorer`, which asks for KataGo's ownership map
-  and counts it with `Go::Score` (plain Ruby, Japanese rules). The result and
-  a breakdown (territory, prisoners, dead stones) are stored in `games.score`
-  (JSON) and drawn on the final board. If scoring fails or gets stuck, the
-  game is `scoreable?` and shows a "Count the score" button.
+  `ScoreGameJob` → `KataGo::Scorer`. KataGo's ownership map decides which
+  stones are dead; `Go::Score` counts under Japanese rules using
+  `Go::TerritoryScoring` (a port of goscorer, with seki and false-eye
+  detection). The result and a breakdown (territory, prisoners, dead stones)
+  are stored in `games.score` (JSON) and drawn on the final board. If scoring
+  fails or gets stuck, the game is `scoreable?` and shows a "Count the score"
+  button.
+- **Crosschecks** (`lib/crosscheck/`, local only, not in CI):
+  `bin/rails crosscheck:rules` compares our legal moves with GNU Go's on
+  random games; `GOSCORER=path/to/goscorer.py bin/rails crosscheck:scoring`
+  compares `Go::TerritoryScoring` with the original Python. Run them after
+  touching `app/models/go/`.
 - **External programs** run through `Subprocess.run` (`lib/subprocess.rb`):
   input on stdin, a timeout that kills the process group, never a shell.
 - **Tests** use `test/support/fake_claude.rb` and `fake_katago.rb` in place of
@@ -126,13 +133,25 @@ process), Minitest.
   long-lived process (supervision, reloading) isn't worth it yet. Search is
   GPU-bound; 200 visits (~3s/move here) is already far beyond human strength
   on 9×9.
-- **Scoring counts the map ourselves** instead of using KataGo's `scoreLead`,
-  so the breakdown and the board markings agree with the result. A point
-  belongs to a side at ownership ≥ 0.5 (black) or ≤ −0.5 (white); anything in
-  between (seki, neutral points) counts for nobody. A stone on a point the
-  other side owns is dead: it's a prisoner, and its point is territory.
-  KataGo's ownership list starts at the top-left corner (verified with a
-  lopsided position).
+- **Scoring counts the position ourselves** instead of using KataGo's
+  `scoreLead`, so the breakdown and the board markings agree with the result.
+  KataGo only decides life and death: a stone is dead when ownership is at
+  least 0.5 the other way. Territory comes from `Go::TerritoryScoring`, a
+  line-by-line Ruby port of lightvector's goscorer (MIT), because Japanese
+  counting has rules ownership alone gets wrong: eyes in seki and false eyes
+  aren't territory. The port kept the original's structure so it can be
+  diffed against it; it matched on every field of every point in 300 random
+  positions. KataGo's ownership list starts at the top-left corner (verified
+  with a lopsided position).
+- **GNU Go, not KataGo, is the rules referee.** Given move lists, KataGo
+  accepted every ko recapture and about a sixth of the suicides we reject
+  (its analysis and GTP interfaces are lenient about loaded positions), so it
+  can't judge legality. GNU Go's
+  defaults match our rules (simple ko, no suicide) and `all_legal` lists every
+  legal move, so the crosscheck compares whole legal-move sets. It found no
+  differences in 100 random games (~8,700 positions) and does catch a broken
+  ko or suicide rule. Rule test cases from Sabaki's go-board (MIT) are in
+  `test/models/go/board_sabaki_test.rb`.
 - **Scoring runs in a job, not under the turn lock**: the game's status
   (`playing` → `scoring` → `finished`) already blocks moves, and a stuck
   `scoring` state becomes retryable after a minute.

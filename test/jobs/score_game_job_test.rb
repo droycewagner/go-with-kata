@@ -7,7 +7,7 @@ class ScoreGameJobTest < ActiveJob::TestCase
     with_fake_katago("score") { ScoreGameJob.perform_now(@game) }
 
     assert @game.reload.finished?
-    assert_equal "Black wins by 2.5", @game.result
+    assert_equal "White wins by 6.5", @game.result # empty board: komi only
   end
 
   test "finishes the game without a score when KataGo fails" do

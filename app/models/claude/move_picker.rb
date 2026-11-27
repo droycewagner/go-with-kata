@@ -41,11 +41,16 @@ module Claude
         reply = @cli.call(prompt(rejected), system_prompt: SYSTEM_PROMPT, schema: SCHEMA, purpose: "move", game: @game)
         move = reply["move"].to_s.strip
 
+        # Only an illegal move earns a retry; Game#play! can also refuse for
+        # reasons Claude can't fix (e.g. the game ended meanwhile).
         begin
-          return @game.play!(move, player: "claude", comment: reply["comment"].to_s.squish.truncate(MAX_COMMENT_LENGTH))
+          @game.board.play(@game.next_color, move)
         rescue Go::IllegalMove => e
           rejected << [ move, e.message ]
+          next
         end
+
+        return @game.play!(move, player: "claude", comment: reply["comment"].to_s.squish.truncate(MAX_COMMENT_LENGTH))
       end
 
       raise NoLegalMove, "it suggested #{MAX_ATTEMPTS} illegal moves (#{rejected.map(&:first).join(", ")})"

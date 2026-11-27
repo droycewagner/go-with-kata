@@ -43,5 +43,15 @@ per move, 300 calls per hour (counted in the `claude_calls` table). KataGo
 searches 200 visits per move with a 30s timeout; engine settings are in
 `config/katago/analysis.cfg` and logs go to `log/katago/`.
 
+## Checking the rules and scoring
+
+Two local commands compare our Go code with reference implementations on
+random games (not run in CI):
+
+    bin/rails crosscheck:rules                               # needs GNU Go: brew install gnu-go
+    GOSCORER=path/to/goscorer.py bin/rails crosscheck:scoring
+
+`goscorer.py` is from https://github.com/lightvector/goscorer (`python/`).
+
 See `docs/plan.md` for the roadmap and `CLAUDE.md` for conventions and design
 decisions.
