@@ -21,8 +21,16 @@ $stdin.each_line do |line|
   case mode
   when "best"
     reply(query, isDuringSearch: true, moveInfos: [ { order: 0, move: "A1" } ])
+    # With includePolicy, the human model's prediction: every weight on one point.
+    if query["includePolicy"]
+      size = query["boardXSize"]
+      x, y = ENV.fetch("FAKE_KATAGO_HUMAN_MOVE", "G7").then { |c| [ "ABCDEFGHJKLMNOPQRST".index(c[0]), c[1..].to_i - 1 ] }
+      human_policy = Array.new(size * size + 1, 0.0).tap { |policy| policy[(size - 1 - y) * size + x] = 1.0 }
+    end
     reply(query,
       query: query,
+      args: ARGV,
+      humanPolicy: human_policy,
       pid: Process.pid,
       rootInfo: { winrate: 0.62, scoreLead: Float(ENV.fetch("FAKE_KATAGO_LEAD", "-1.26")) },
       moveInfos: [

@@ -19,13 +19,16 @@ article.chat
             .message__body = message_body_with_moves(entry, game)
       - else
         .message id=dom_id(entry) class="message--#{entry.player}"
-          .message__meta
-            strong = entry.player_name
-            span.muted
-              |  · move #{entry.number}
-              =< stone_icon(entry.color)
-              =< entry.pass? ? "pass" : entry.coordinate
-            - if (standing = entry.standing)
+          - standing = entry.standing
+          .message__meta class=("message__meta--standing" if standing)
+            span
+              strong = entry.player_name
+              span.muted
+                |  · move #{entry.number}
+                =< stone_icon(entry.color)
+                =< entry.pass? ? "pass" : entry.coordinate
+            - if standing
+              span.leader aria-hidden="true"
               = render "standing", standing: standing
           - if entry.comment.present?
             .message__body = simple_format(entry.comment)

@@ -1,6 +1,6 @@
 class ComputerMoveJob < ApplicationJob
   def perform(game, player)
-    Game.move_picker(player).new(game).play!
+    game.move_picker_for(player).play!
     game.finish_turn!
     game.continue!(pause: Game::AUTOPLAY_PAUSE)
   rescue Claude::Error, KataGo::Error, Go::IllegalMove => e # IllegalMove: e.g. the game ended meanwhile

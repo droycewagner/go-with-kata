@@ -1,8 +1,9 @@
 class Game < ApplicationRecord
   BOARD_SIZES = [ 9, 13, 19 ].freeze
-  COMPUTER_PLAYERS = %w[katago claude].freeze
+  KATAGO_PLAYERS = KataGo::MovePicker.players.freeze
+  COMPUTER_PLAYERS = [ *KATAGO_PLAYERS, "claude" ].freeze
   # Who can be set to play a color (Claude can't: its moves are KataGo's).
-  SEAT_PLAYERS = %w[human katago].freeze
+  SEAT_PLAYERS = [ "human", *KATAGO_PLAYERS ].freeze
   SCORING_TIMEOUT = 1.minute
   # Between automatic computer moves, so a KataGo-vs-KataGo game can be followed.
   AUTOPLAY_PAUSE = 1.5.seconds
@@ -26,9 +27,13 @@ class Game < ApplicationRecord
   def self.move_picker(player)
     case player.to_s
     when "claude" then Claude::MovePicker
-    when "katago" then KataGo::MovePicker
+    when *KATAGO_PLAYERS then KataGo::MovePicker
     else raise ArgumentError, "unknown computer player #{player.inspect}"
     end
+  end
+
+  def move_picker_for(player)
+    player == "claude" ? Claude::MovePicker.new(self) : Game.move_picker(player).new(self, player: player)
   end
 
   # A new game's form starts with KataGo as white, and komi blank so it
@@ -119,7 +124,7 @@ class Game < ApplicationRecord
   def play!(coordinate, player: "human", comment: nil, evaluation: nil)
     raise Go::IllegalMove, "the game is over" unless playing?
     raise Go::IllegalMove, "#{thinking_player_name} is still thinking" if thinking? && player != thinking_player
-    raise Go::IllegalMove, "it's KataGo's turn" if player == "human" && !human_to_play?
+    raise Go::IllegalMove, "it's #{Move::PLAYER_NAMES[player_for(next_color)]}'s turn" if player == "human" && !human_to_play?
 
     color = next_color
     coordinate = normalize(coordinate)
@@ -180,7 +185,8 @@ class Game < ApplicationRecord
   # Starts KataGo's turn if it plays the color to move. Call it after a move
   # or a change of players; it does nothing if a turn is already running.
   def continue!(pause: 0.seconds)
-    return unless playing? && player_for(next_color) == "katago" && !thinking?
+    player = player_for(next_color)
+    return unless playing? && player.in?(KATAGO_PLAYERS) && !thinking?
 
     # Japanese rules use simple ko, so two KataGos could repeat a triple ko
     # forever; a normal game is far shorter than this.
@@ -188,7 +194,7 @@ class Game < ApplicationRecord
       return update!(move_error: "KataGo stopped playing automatically after #{moves.size} moves")
     end
 
-    request_move!("katago", wait: pause)
+    request_move!(player, wait: pause)
   rescue Go::IllegalMove # another turn started meanwhile
     nil
   end

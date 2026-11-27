@@ -1,4 +1,3 @@
-- players = [ [ "You", "human" ], [ "KataGo", "katago" ] ]
 
 / An ordinary submit, not Turbo: the dialog holding this form is
 / turbo-permanent, so a Turbo visit would carry it, still open, to the game.
@@ -9,10 +8,10 @@
   .grid
     label
       | Black
-      = f.select :black_player, players
+      = f.select :black_player, seat_options
     label
       | White
-      = f.select :white_player, players
+      = f.select :white_player, seat_options
 
   .grid
     label

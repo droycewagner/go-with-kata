@@ -52,10 +52,10 @@ Update this file and `CLAUDE.local.md` as part of the work, not afterwards:
   captures, komi, who's to move), a scrolling chat, and the board. The app is
   called "Go with Claude". New games are set up in a dialog (who plays each
   color, 9×9 or 13×13, handicap, komi); KataGo can play either color or both,
-  switchable during the game from the player cards; players can resign.
-- Next, in order: KataGo's Human SL network as a strength setting (a
-  beatable opponent); the player's own chat messages with a Claude session
-  per game; move navigation / undo.
+  at full strength or as a human-like 1d or 10k, switchable during the game
+  from the player cards; players can resign.
+- Next, in order: the player's own chat messages with a Claude session per
+  game; move navigation / undo.
 - See `docs/plan.md` for the longer roadmap.
 
 ## Stack and commands
@@ -131,13 +131,22 @@ process), Minitest.
   `Claude::MovePicker` or `KataGo::MovePicker`, which call `Game#play!`.
   `moves.player` records who played each move (`human`, `claude`, `katago`).
   The UI only offers KataGo's move; Claude's move is still supported in code.
-- **Who plays each color**: `games.black_player` / `white_player` (`human`
-  or `katago`; Claude isn't offered, since its moves are KataGo's anyway).
+- **Who plays each color**: `games.black_player` / `white_player`: `human`,
+  `katago`, or a human-like KataGo (`katago_1d`, `katago_10k`; ranks in
+  `KataGo::MovePicker::HUMAN_RANKS`). Claude isn't offered, since its moves
+  are KataGo's anyway. Each card has a "You | KataGo" switch; while a KataGo
+  plays the color, its "KataGo" half opens a menu ("Full strength", "Plays
+  like 10k", …) with no JavaScript: a popover (`popovertarget`), placed by
+  CSS anchor positioning, whose choices are `button_to` forms. The menu's id
+  includes the current player, so after a choice the morph replaces it
+  (closing it) rather than updating it in place, which would leave it open.
+  Pico redefines `--pico-color` on buttons, so the menu captures the text
+  color in its own variable. Human-like players are offered only when the
+  human SL model is installed (`config.x.katago.human_model`).
   `Game#continue!` starts KataGo's turn when it plays the color to move; it's
   called after a human move, after a computer move (with `AUTOPLAY_PAUSE` so
   KataGo-vs-KataGo can be followed), and when the players or game change.
   Switching a color back to "You" stops autoplay after the move in progress.
-  Each card's "You | KataGo" switch is one form with two submit buttons.
 - **Resign**: `Game#resign!` for the human's color (the color to move if
   both are human); `games.resigned_by` keeps a resigned game out of
   `scoreable?`, and the games list shows `B+R`/`W+R`.
@@ -325,6 +334,17 @@ process), Minitest.
   JavaScript the form submits to `ThemesController` instead, not through
   Turbo, which never updates `<html>`'s attributes. Once chosen there's no
   "back to system" option (clear the cookie).
+- **Human-like KataGo follows KataGo's own recipe** (Analysis_Engine.md,
+  "Human-like play"): the human SL model is loaded alongside the normal one
+  (`-human-model`), the query sets `humanSLProfile` (`rank_10k`) with
+  `ignorePreRootHistory: false` and `includePolicy`, and the move is drawn
+  at random in proportion to `humanPolicy` (sampling, not the top choice, is
+  what imitates the rank). KataGo's own search decides when to pass, since
+  the human model can pass too early. The chat still shows KataGo's real
+  evaluation. Moves take about as long as full-strength ones (~0.4–2s).
+- **The human SL model lives in `storage/katago/`** (gitignored), not next
+  to the Homebrew models: `/opt/homebrew/share/katago` is a symlink into the
+  versioned package, so files added there vanish on `brew upgrade`.
 - **Settings use bang readers** (`config.x.claude.max_calls_per_hour!`) so a
   missing setting raises a clear `KeyError` instead of a `nil` comparison.
   Initializers only load at boot; a stale server was the cause once.

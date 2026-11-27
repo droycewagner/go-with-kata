@@ -22,6 +22,27 @@ module GamesHelper
     game.score["territory"].flat_map { |owner, coordinates| coordinates.map { |c| [ c, owner ] } }.to_h
   end
 
+  # Who can be chosen to play a color. The human-like KataGo players are
+  # offered only when the human SL model is installed.
+  def seat_players(current = nil)
+    players = KataGo::MovePicker.human_model? ? Game::SEAT_PLAYERS : %w[human katago]
+    players | [ current ].compact
+  end
+
+  # [label, player] pairs for the New game form's selects.
+  def seat_options
+    seat_players.map do |player|
+      [ player == "human" ? "You" : "KataGo (#{katago_choice_label(player).downcase_first})", player ]
+    end
+  end
+
+  # How a KataGo player is described where it's chosen: "Full strength",
+  # "Plays like 10k". (Elsewhere it's named, e.g. "KataGo 10k".)
+  def katago_choice_label(player)
+    rank = player[/\Akatago_(.+)\z/, 1]
+    rank ? "Plays like #{rank}" : "Full strength"
+  end
+
   def stone_icon(color, label: color.to_s.capitalize)
     tag.span(class: "stone-icon stone--#{color}", role: "img", aria: { label: label }, title: label)
   end

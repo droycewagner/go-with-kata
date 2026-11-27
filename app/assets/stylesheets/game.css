@@ -166,10 +166,51 @@ form.button_to button { width: auto; margin-bottom: 0; }
 .player__name { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.5rem; }
 .player__name strong, .player .nowrap { white-space: nowrap; }
 
-/* "You | KataGo" switch on each player card; the pressed one is filled. */
-.seat { margin: 0; }
-.seat [role="group"] { margin: 0; width: auto; }
-.seat button { padding: 0.05rem 0.45rem; font-size: 0.75rem; }
+/* Who plays each color: a small two-part switch, the current player filled.
+   While a KataGo plays, its half opens a menu of KataGo players (_player). */
+/* role="group" is for screen readers; undo Pico's full-width group styling. */
+.seat { display: inline-flex; width: auto; margin: 0; box-shadow: none; }
+.seat__form { display: flex; flex: none; margin: 0; }
+.seat__form + .seat__form .seat__option { margin-left: -1px; } /* share the border */
+.seat .seat__option {
+  width: auto; height: auto; margin: 0; padding: 0.05rem 0.45rem;
+  font-size: 0.75rem; line-height: 1.5;
+  border: 1px solid var(--pico-primary); border-radius: 0; box-shadow: none;
+  background-color: transparent; color: var(--pico-primary);
+}
+.seat__form:first-child .seat__option { border-radius: var(--pico-border-radius) 0 0 var(--pico-border-radius); }
+.seat__form:last-child .seat__option { border-radius: 0 var(--pico-border-radius) var(--pico-border-radius) 0; }
+.seat .seat__option[aria-pressed="true"] {
+  background-color: var(--pico-primary-background); color: var(--pico-primary-inverse);
+}
+.seat button.seat__option[aria-pressed="false"]:is(:hover, :focus-visible) {
+  background-color: color-mix(in srgb, var(--pico-primary) 12%, transparent);
+}
+/* The KataGo players' menu, under the KataGo half. The UA centers popovers
+   with inset/margin; reset those so position-area can place it. */
+.seat__menu {
+  inset: auto; margin: 0.25rem 0 0; position-area: bottom span-left;
+  padding: 0.25rem; border: 1px solid var(--pico-muted-border-color);
+  border-radius: var(--pico-border-radius);
+  background: var(--pico-card-background-color); box-shadow: var(--pico-card-box-shadow);
+  /* Pico redefines --pico-color on buttons (white, for filled ones), so take
+     the page's text color here, where it still means that. */
+  --menu-text: var(--pico-color); color: var(--menu-text);
+}
+.seat__choice-form { margin: 0; }
+.seat__menu .seat__choice {
+  display: block; width: 100%; margin: 0; padding: 0.3rem 0.75rem 0.3rem 1.4rem;
+  text-align: left; white-space: nowrap; font-size: 0.8rem;
+  background: none; border: 0; box-shadow: none; color: var(--menu-text);
+}
+.seat__menu .seat__choice:not(:disabled):is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--pico-primary) 12%, transparent);
+}
+/* The current choice: checked, and not dimmed like other disabled buttons. */
+.seat__menu .seat__choice[aria-current="true"] { opacity: 1; cursor: default; position: relative; }
+.seat__menu .seat__choice[aria-current="true"]::before {
+  content: "✓"; position: absolute; left: 0.5rem; color: var(--pico-primary);
+}
 .player__total { font-size: 1rem; }
 .player--highlight { /* the player to move, or the winner */
   border-color: var(--pico-primary);
@@ -290,8 +331,14 @@ p.thinking[aria-busy="true"]::before { margin-right: 0.5em; }
   display: flex; flex-direction: column-reverse; gap: 0.75rem;
 }
 .message__meta { font-size: 0.85rem; margin-bottom: 0.15rem; }
-/* KataGo's evaluation, right-aligned on its move's line. */
-.message__meta .standing { float: right; }
+/* KataGo's evaluation, right-aligned on its move's line, with a dotted
+   leader across the gap. The dots are a repeating gradient: dotted borders
+   can't be spaced and render differently in each browser. */
+.message__meta--standing { display: flex; align-items: baseline; gap: 0.5rem; }
+.leader {
+  flex: 1; align-self: center; height: 2px; opacity: 0.35;
+  background: radial-gradient(circle, var(--pico-muted-color) 0.9px, transparent 1.1px) 0 50% / 6px 2px repeat-x;
+}
 .message__body > :is(p, div) { margin: 0 0 0.4rem; }
 .message__body > :is(p, div):last-child { margin-bottom: 0; }
 

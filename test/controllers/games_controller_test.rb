@@ -75,6 +75,7 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
 
     assert_select ".status__line", 0 # the board marks the last move
     assert_select ".chat .message--katago .message__meta", /KataGo · move 1\s+E5/
+    assert_select ".chat .message--katago .message__meta--standing .leader + .standing"
     assert_select ".chat .message--katago .standing[title=?]", "White leads by 1.3" do
       assert_select ".stone--white"
       assert_select "*", /\+1\.3\s+62%/
@@ -149,12 +150,42 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     assert_equal "human", game.reload.black_player
   end
 
-  test "the player cards show who plays each color" do
-    game = Game.create!(white_player: "katago")
-    get game_path(game)
+  test "a card's switch shows You or KataGo; a KataGo's half opens a menu of KataGo players" do
+    game = Game.create!(white_player: "katago_10k")
+    with_human_model { get game_path(game) }
 
-    assert_select ".player .seat button[aria-pressed=true][value=human][name=?]", "game[black_player]"
-    assert_select ".player .seat button[aria-pressed=true][value=katago][name=?]", "game[white_player]"
+    black, white = css_select(".player .seat")
+    assert_equal [ "true", "false" ], black.css(".seat__option").map { |b| b["aria-pressed"] }
+    assert_equal %w[human katago], black.css("input[name='game[black_player]']").map { |i| i["value"] }
+
+    katago = white.at_css("button.seat__option[popovertarget]")
+    assert_equal [ "KataGo", "true", "KataGo 10k" ], [ katago.text.strip, katago["aria-pressed"], katago["title"] ]
+    menu = white.at_css("##{katago["popovertarget"]}[popover]")
+    assert_equal [ "Full strength", "Plays like 1d", "Plays like 10k" ], menu.css("button").map { |b| b.text.strip }
+    assert_equal %w[katago katago_1d katago_10k], menu.css("input[name='game[white_player]']").map { |i| i["value"] }
+    assert menu.at_css("button[aria-current=true][disabled]").text.include?("10k")
+  end
+
+  test "the New game form names each KataGo player" do
+    with_human_model { get root_path }
+
+    assert_equal [ "You", "KataGo (full strength)", "KataGo (plays like 1d)", "KataGo (plays like 10k)" ],
+      css_select("#new-game select[name='game[black_player]'] option").map(&:text)
+  end
+
+  test "without the human model, KataGo's half is a plain button" do
+    get game_path(Game.create!(white_player: "katago"))
+
+    assert_select ".player .seat [popover]", 0
+    assert_select ".player .seat button.seat__option[aria-pressed=true]", text: "KataGo"
+  end
+
+  test "a human-like KataGo takes over its color's turn" do
+    game = Game.create!
+
+    assert_enqueued_with(job: ComputerMoveJob, args: [ game, "katago_1d" ]) do
+      patch game_path(game), params: { game: { black_player: "katago_1d" } }
+    end
   end
 
   test "the board and Pass are disabled while it's KataGo's turn" do

@@ -120,6 +120,13 @@ class GameTest < ActiveSupport::TestCase
     assert_no_enqueued_jobs(only: ComputerMoveJob) { @game.continue! } # already thinking
   end
 
+  test "the human can't move on a human-like KataGo's turn" do
+    @game.update!(black_player: "katago_10k")
+
+    assert_raises(Go::IllegalMove, match: /KataGo 10k's turn/) { @game.play!("E5") }
+    assert_equal "KataGo 10k", @game.tap { it.update_columns(thinking_since: Time.current, thinking_player: "katago_10k") }.thinking_player_name
+  end
+
   test "KataGo stops playing itself after an unreasonably long game" do
     @game.update!(black_player: "katago", white_player: "katago")
     (2 * 81).times { |i| Move.create!(game: @game, number: i + 1, color: @game.color_of_move(i + 1), coordinate: "pass") }

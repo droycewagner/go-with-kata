@@ -16,13 +16,29 @@ div class=[ "player", ("player--highlight" if highlight) ] title=title
       => stone_icon(color, label: title || name)
       = game.playing? ? name : Move::PLAYER_NAMES.fetch(game.player_for(color))
     - if game.playing?
-      / One form, two submit buttons: the clicked one sends its value.
-      = form_with model: game, class: "seat" do |f|
-        div role="group" aria-label="Who plays #{color}"
-          - [ [ "You", "human" ], [ "KataGo", "katago" ] ].each do |label, player|
-            - current = game.player_for(color) == player
-            = f.button label, name: "game[#{color}_player]", value: player,
-                class: ("outline" unless current), aria: { pressed: current }
+      / "You | KataGo". While a KataGo plays the color, its half opens a menu
+      / of the KataGo players (a popover, placed by CSS anchor positioning).
+      - current = game.player_for(color)
+      - field = "game[#{color}_player]"
+      - katagos = seat_players(current) - [ "human" ]
+      .seat role="group" aria-label="Who plays #{color}"
+        = button_to "You", game_path(game), method: :patch, params: { field => "human" },
+            form_class: "seat__form", class: "seat__option", aria: { pressed: current == "human" }
+        - if current == "human" || katagos.one?
+          = button_to "KataGo", game_path(game), method: :patch, params: { field => "katago" },
+              form_class: "seat__form", class: "seat__option", aria: { pressed: current != "human" }
+        - else
+          / The menu's id includes the current player: after a choice, the
+          / morph replaces the menu instead of updating it, which closes it.
+          - menu = "seat-menu-#{color}-#{current}"
+          .seat__form
+            button.seat__option type="button" popovertarget=menu aria-pressed="true" title=Move::PLAYER_NAMES[current] style="anchor-name: --seat-#{color}"
+              | KataGo
+            .seat__menu id=menu popover=true style="position-anchor: --seat-#{color}"
+              - katagos.each do |player|
+                = button_to katago_choice_label(player), game_path(game), method: :patch, params: { field => player },
+                    form_class: "seat__choice-form", class: "seat__choice", disabled: player == current,
+                    aria: { current: player == current }
     - elsif totals
       strong.player__total title="Total" = format_points(totals["total"])
     - elsif game.resigned_by == color

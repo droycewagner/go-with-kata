@@ -1,6 +1,12 @@
 Rails.application.configure do
   config.x.katago.command = ENV.fetch("KATAGO_COMMAND", "katago")
   config.x.katago.model = ENV.fetch("KATAGO_MODEL") { Dir.glob("/opt/homebrew/share/katago/kata1-*.bin.gz").max }
+  # KataGo's human SL model, for human-like players ("KataGo 10k"); optional.
+  # In storage/, not next to the model above: that directory is inside the
+  # Homebrew package and is replaced when KataGo is upgraded.
+  config.x.katago.human_model = ENV.fetch("KATAGO_HUMAN_MODEL") do
+    Rails.root.join("storage/katago/b18c384nbt-humanv0.bin.gz").then { |path| path.to_s if path.exist? }
+  end
   config.x.katago.config = Rails.root.join("config/katago/analysis.cfg").to_s
   config.x.katago.max_visits = 100      # per move: ~1s, still far beyond human strength on 9x9
   config.x.katago.scoring_visits = 400  # once per game, where accuracy matters more

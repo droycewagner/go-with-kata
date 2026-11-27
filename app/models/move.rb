@@ -1,5 +1,8 @@
 class Move < ApplicationRecord
-  PLAYER_NAMES = { "human" => "You", "claude" => "Claude", "katago" => "KataGo" }.freeze
+  PLAYER_NAMES = {
+    "human" => "You", "claude" => "Claude", "katago" => "KataGo",
+    **KataGo::MovePicker::HUMAN_RANKS.to_h { |rank| [ "katago_#{rank}", "KataGo #{rank}" ] }
+  }.freeze
 
   belongs_to :game, touch: true, counter_cache: true
 

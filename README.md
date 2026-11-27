@@ -18,6 +18,15 @@ shows territory and dead stones.
   in (`claude` on your `PATH`)
 - For KataGo: `brew install katago` (the Homebrew package includes neural
   network models)
+- Optional, for human-like KataGo players ("KataGo 10k", "KataGo 1d"):
+  KataGo's human SL model, from the
+  [v1.15.0 release](https://github.com/lightvector/KataGo/releases/tag/v1.15.0):
+
+      mkdir -p storage/katago
+      curl -L -o storage/katago/b18c384nbt-humanv0.bin.gz \
+        https://github.com/lightvector/KataGo/releases/download/v1.15.0/b18c384nbt-humanv0.bin.gz
+
+  Without it, only full-strength KataGo is offered.
 
 Neither is needed to run the tests.
 
@@ -40,6 +49,7 @@ Environment variables override the main ones:
 | `CLAUDE_COMMAND` | `claude` | Path to the Claude Code CLI |
 | `KATAGO_MODEL` | newest `/opt/homebrew/share/katago/kata1-*.bin.gz` | KataGo network file |
 | `KATAGO_COMMAND` | `katago` | Path to KataGo |
+| `KATAGO_HUMAN_MODEL` | `storage/katago/b18c384nbt-humanv0.bin.gz`, if present | Human SL model for human-like players |
 
 Limits on Claude: 90s per call, `--max-budget-usd 0.50` per call, 3 attempts
 per move, 300 calls per hour (counted in the `claude_calls` table).

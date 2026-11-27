@@ -28,4 +28,53 @@ class KataGo::MovePickerTest < ActiveSupport::TestCase
   ensure
     ENV.delete("FAKE_KATAGO_LEAD")
   end
+
+  test "a human-like player plays the human model's move for its rank" do
+    move = with_fake_katago("best", human_model: "fake-human.bin.gz") do
+      KataGo::MovePicker.new(@game, player: "katago_10k").play!.tap do |played|
+        @answer = KataGo::Engine.new.analyze(@game, human_profile: "rank_10k")
+        played
+      end
+    end
+
+    assert_equal [ "G7", "katago_10k" ], [ move.coordinate, move.player ]
+    assert_equal({ "win_rate" => 0.62, "score_lead" => -1.3 }, move.evaluation) # KataGo's own evaluation
+    assert_equal({ "humanSLProfile" => "rank_10k", "ignorePreRootHistory" => false }, @answer["query"]["overrideSettings"])
+    assert @answer["query"]["includePolicy"]
+    assert_equal "fake-human.bin.gz", @answer["args"][@answer["args"].index("-human-model") + 1]
+  end
+
+  test "a human-like player passes when KataGo would" do
+    ENV["FAKE_KATAGO_MOVE"] = "pass"
+    move = with_fake_katago("best", human_model: "fake-human.bin.gz") do
+      KataGo::MovePicker.new(@game, player: "katago_1d").play!
+    end
+
+    assert move.pass?
+  ensure
+    ENV.delete("FAKE_KATAGO_MOVE")
+  end
+
+  # Answers with a fixed analysis, like KataGo's but without running it.
+  FakeEngine = Struct.new(:answer) do
+    def analyze(*, **) = answer
+  end
+
+  test "human-like moves are drawn in proportion to the human model's predictions" do
+    # 9x9: A9 is the first point, B9 the second; the last entry is pass.
+    policy = [ 0.25, 0.75, *Array.new(79, 0.0), 0.5 ]
+    engine = FakeEngine.new({ "moveInfos" => [ { "order" => 0, "move" => "E5" } ],
+      "rootInfo" => { "winrate" => 0.5, "scoreLead" => 0.0 }, "humanPolicy" => policy })
+    pick = ->(roll) { KataGo::MovePicker.new(Game.create!, player: "katago_10k", engine: engine, random: Struct.new(:rand).new(roll)).play!.coordinate }
+
+    assert_equal [ "A9", "B9", "B9" ], [ pick[0.2], pick[0.3], pick[0.99] ] # never pass
+  end
+
+  test "a human-like player fails clearly without the human model" do
+    engine = FakeEngine.new({ "moveInfos" => [ { "order" => 0, "move" => "E5" } ], "rootInfo" => {} })
+
+    assert_raises(KataGo::Failed, match: /human-like model isn't loaded/) do
+      KataGo::MovePicker.new(@game, player: "katago_10k", engine: engine).play!
+    end
+  end
 end

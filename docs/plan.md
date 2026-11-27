@@ -30,14 +30,11 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
     computer move comments live in the chat.
 12. New-game form (players, 9×9 or 13×13, handicap, komi); KataGo plays
     either color or both, switchable on the player cards; resign.
+13. Human-like KataGo players (1d, 10k) from KataGo's human SL model.
 
 ## Next
 
-1. **A beatable opponent.** KataGo's Human SL network (plays like a chosen
-   rank, e.g. 5 kyu; separate download) as a per-game strength setting. At
-   100 visits KataGo is far beyond human strength, and on 9×9 a handicap
-   doesn't close the gap.
-2. **Player chat.** A form for the player's own messages, answered by
+1. **Player chat.** A form for the player's own messages, answered by
    Claude with a session per game. Decide between one long-lived `claude`
    process (`--input-format stream-json`, ~1s replies, but idle shutdown and
    lost on restart) and rebuilding the conversation from the database each

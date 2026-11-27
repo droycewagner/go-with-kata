@@ -7,9 +7,11 @@ module KataGo
     end
 
     # initial_stones: handicap stones, placed before the first move.
+    # human_profile: e.g. "rank_10k"; the answer then includes the human SL
+    # model's move predictions for that rank ("humanPolicy").
     def self.query(board_size:, komi:, moves:, max_visits:, include_ownership: false,
-      initial_stones: [], first_color: "black")
-      {
+      initial_stones: [], first_color: "black", human_profile: nil)
+      query = {
         rules: "japanese",
         komi: komi.to_f,
         boardXSize: board_size,
@@ -20,13 +22,19 @@ module KataGo
         maxVisits: max_visits,
         includeOwnership: include_ownership
       }
+      return query unless human_profile
+
+      # Humans play differently depending on the recent moves, so the human
+      # model gets to see them (analysis normally ignores move order).
+      query.merge(includePolicy: true,
+        overrideSettings: { humanSLProfile: human_profile, ignorePreRootHistory: false })
     end
 
-    def analyze(game, max_visits: @config.max_visits!, include_ownership: false)
+    def analyze(game, max_visits: @config.max_visits!, include_ownership: false, human_profile: nil)
       query = Engine.query(board_size: game.board_size, komi: game.komi,
         moves: game.moves.map { |m| [ m.color, m.coordinate ] },
         initial_stones: game.handicap_stones, first_color: game.first_color,
-        max_visits: max_visits, include_ownership: include_ownership)
+        max_visits: max_visits, include_ownership: include_ownership, human_profile: human_profile)
       answer = answers([ query ]).first
       raise Failed, answer["error"] if answer["error"]
 
@@ -47,7 +55,8 @@ module KataGo
       model = @config.model.presence or raise Failed, "no KataGo model found; set KATAGO_MODEL"
       log_dir = Rails.root.join("log/katago").tap(&:mkpath)
       [ *Array(@config.command!), "analysis", "-model", model, "-config", @config.config!,
-        "-override-config", "logDir=#{log_dir}" ]
+        "-override-config", "logDir=#{log_dir}",
+        *([ "-human-model", @config.human_model ] if @config.human_model.present?) ]
     end
   end
 end
