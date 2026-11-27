@@ -29,7 +29,7 @@ class AdviceControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "Claude can be asked once per position" do
-    @game.messages.create!(role: "claude", body: "Take the center.", move_number: 0)
+    @game.messages.create!(role: "claude", body: "Take the center.", move_number: 0, data: { "kind" => "advice" })
 
     assert_no_enqueued_jobs(only: ClaudeAdviceJob) { post game_advice_path(@game) }
     follow_redirect!

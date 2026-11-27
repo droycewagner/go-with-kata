@@ -51,11 +51,14 @@ module GamesHelper
     moves = message.current? && !game.thinking? ? message.katago_moves : []
     return simple_format(message.body) if moves.empty?
 
+    color = message.data["color"]
     html = message.body.split(/(#{COORDINATE})/o).map do |piece|
       next ERB::Util.html_escape(piece) unless moves.include?(piece)
 
-      button_to piece, game_moves_path(game), params: { coordinate: piece },
-        class: "inline-move outline", title: "Play #{piece} for #{message.data["color"]}"
+      button_to game_moves_path(game), params: { coordinate: piece },
+        class: "inline-move outline", title: "Play #{piece} for #{color}" do
+        safe_join([ piece, " ", stone_icon(color) ])
+      end
     end.join
 
     # Safe: every piece of Claude's text was escaped above. Paragraphs are
@@ -71,7 +74,5 @@ module GamesHelper
     "#{lead.positive? ? "+" : "−"}#{format_points(lead.abs)}"
   end
 
-  def format_points(number)
-    number % 1 == 0 ? number.to_i.to_s : number.to_s
-  end
+  def format_points(number) = Go::Score.format_points(number)
 end

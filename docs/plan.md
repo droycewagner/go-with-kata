@@ -42,23 +42,12 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
 
 - Known issues to address with the features that expose them (from a code
   review):
-  - Before player chat: `Game#claude_advice_entry` treats any Claude message
-    at the current move as the "Ask Claude" answer; mark advice (e.g. in
-    `messages.data`) so chat replies don't disable "Ask Claude".
-  - Before player chat: detect stuck scoring with a dedicated
-    `scoring_since` column. Chat messages touch `games.updated_at`, which
-    `scoreable?` and `request_score!` rely on today.
   - Before undo: saved analysis, "Ask KataGo" entries (and their unique
     index), and clickable moves are keyed on the move count. After an undo
     and a different move they'd refer to the wrong position. Key them on the
     position (e.g. the last move's id) or clear them on undo.
   - Before handicap: `Game#next_color` and `GamesHelper#move_color` assume
     black moves first, and KataGo queries send no `initialStones`.
-  - The page doesn't refresh by itself when a stuck turn or scoring times
-    out (nothing is written, so nothing is broadcast); a reload shows it.
-  - Small cleanups: one shared helper for KataGo's candidates (now in both
-    `Game#post_katago_candidates!` and `Claude::Position`), one
-    `format_points`, and a moves counter cache for the games list.
 - (Should do) Start KataGo in the background when the Rails server boots,
   so the first KataGo move doesn't pay the ~0.9s startup (it then runs
   whenever the server does)

@@ -59,4 +59,21 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
       assert_select "header.topbar form[action=?] button", games_path, text: "New game"
     end
   end
+
+  test "while a computer thinks, the page schedules a refresh for when the turn times out" do
+    game = Game.create!
+    freeze_time do
+      game.update!(thinking_since: 10.seconds.ago, thinking_player: "katago")
+      get game_path(game)
+    end
+
+    timeout = KataGo::MovePicker.max_duration.to_i
+    assert_select "[data-controller=refresh][data-refresh-after-value=?]", (timeout - 10 + 1).to_s
+  end
+
+  test "no refresh is scheduled when nothing is pending" do
+    get game_path(Game.create!)
+
+    assert_select "[data-controller=refresh]", 0
+  end
 end

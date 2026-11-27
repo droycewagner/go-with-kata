@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_27_211102) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_27_213516) do
   create_table "claude_calls", force: :cascade do |t|
     t.integer "game_id"
     t.string "purpose", null: false
@@ -37,6 +37,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_211102) do
     t.json "score"
     t.datetime "last_played_at"
     t.json "analysis"
+    t.datetime "scoring_since"
+    t.integer "moves_count", default: 0, null: false
   end
 
   create_table "messages", force: :cascade do |t|

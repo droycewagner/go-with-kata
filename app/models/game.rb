@@ -58,17 +58,7 @@ class Game < ApplicationRecord
     return katago_candidates_entry if katago_candidates_entry
 
     color = next_color
-    candidates = Array(katago_analysis(engine: engine)["moveInfos"])
-      .select { |info| info["move"] && info["winrate"] && info["scoreLead"] }
-      .sort_by { |info| info["order"] }.first(limit)
-      .map do |info|
-        black = color == "black"
-        { "move" => info["move"],
-          "win_rate" => (black ? info["winrate"] : 1 - info["winrate"]).round(3),
-          "score_lead" => (black ? info["scoreLead"] : -info["scoreLead"]).round(1),
-          "visits" => info["visits"],
-          "line" => Array(info["pv"]).first(6) }
-      end
+    candidates = KataGo::Candidates.top(katago_analysis(engine: engine), color: color, limit: limit)
 
     messages.create!(role: "katago", move_number: moves.size, data: { "color" => color, "candidates" => candidates },
       body: "Top moves for #{color}: #{candidates.map { |c| c["move"] }.join(", ")}")
@@ -77,10 +67,9 @@ class Game < ApplicationRecord
     katago_candidates_entry
   end
 
-  # Claude's "Ask Claude" answer for the current position, if any. (When the
-  # player can chat, Claude's replies will need telling apart from these.)
+  # Claude's "Ask Claude" answer for the current position, if any.
   def claude_advice_entry
-    messages.find { |message| message.role == "claude" && message.move_number == moves.size }
+    messages.find { |message| message.advice? && message.move_number == moves.size }
   end
 
   # KataGo's candidates already in the chat for the current position, if any.
@@ -111,7 +100,7 @@ class Game < ApplicationRecord
         player: player, comment: comment)
     end
     if two_passes_in_a_row?
-      update!(status: :scoring)
+      update!(status: :scoring, scoring_since: Time.current)
       ScoreGameJob.perform_later(self)
     end
     move
@@ -122,6 +111,17 @@ class Game < ApplicationRecord
   def thinking?
     thinking_since.present? && thinking_player.in?(COMPUTER_PLAYERS) &&
       thinking_since > Game.move_picker(thinking_player).max_duration.ago
+  end
+
+  # When the current wait (a computer's turn, or counting) times out, if
+  # we're waiting. Nothing is written then, so nothing is broadcast: the page
+  # refreshes itself at this time (the refresh Stimulus controller).
+  def wait_ends_at
+    if thinking?
+      thinking_since + Game.move_picker(thinking_player).max_duration
+    elsif scoring? && !scoreable?
+      scoring_since + SCORING_TIMEOUT
+    end
   end
 
   def thinking_player_name
@@ -153,17 +153,17 @@ class Game < ApplicationRecord
   # For games that ended without a score: scoring failed, got stuck, or
   # finished before scoring existed.
   def scoreable?
-    score.nil? && (finished? || (scoring? && updated_at < SCORING_TIMEOUT.ago))
+    score.nil? && (finished? || (scoring? && (scoring_since.nil? || scoring_since < SCORING_TIMEOUT.ago)))
   end
 
   def request_score!
     raise Go::IllegalMove, "the game isn't over" if playing?
     raise Go::IllegalMove, "it's already being counted" unless scoreable?
 
-    # Only succeeds if the game hasn't changed since we loaded it, so two
-    # quick clicks can't both start counting.
-    claimed = Game.where(id: id, updated_at: updated_at)
-      .update_all(status: "scoring", move_error: nil, updated_at: Time.current)
+    # Only succeeds if nobody started counting since we loaded the game, so
+    # two quick clicks can't both start.
+    claimed = Game.where(id: id, scoring_since: scoring_since)
+      .update_all(status: "scoring", scoring_since: Time.current, move_error: nil, updated_at: Time.current)
     raise Go::IllegalMove, "it's already being counted" if claimed.zero?
 
     reload

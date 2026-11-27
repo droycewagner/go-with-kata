@@ -90,7 +90,10 @@ process), Minitest.
   extra space (`|  to play`).
 - **Board UI**: a CSS grid with one `button_to` form per intersection. After a
   move the controller redirects back and Turbo morphs the page; computer moves
-  arrive via `broadcasts_refreshes` on `Game`. No JavaScript of our own.
+  arrive via `broadcasts_refreshes` on `Game`. The only JavaScript of our own
+  is the `refresh` Stimulus controller: a stuck turn or count times out
+  without a write, so nothing is broadcast, and the page refreshes itself at
+  `Game#wait_ends_at`.
   The human's own moves live with the board (click a point; Pass sits under
   the board, where move navigation will go too); KataGo's move and Ask Claude
   sit under the chat.
@@ -109,7 +112,8 @@ process), Minitest.
   The UI only offers KataGo's move; Claude's move is still supported in code.
 - **Ask KataGo**: `Game#post_katago_candidates!` posts a `Message` (role
   `katago`) with KataGo's top 5 candidates in `messages.data`, restated for
-  the player to move. It runs in the request (about a second, or instant from
+  the player to move by `KataGo::Candidates` (Claude's prompts use the same
+  helper). It runs in the request (about a second, or instant from
   the saved analysis). While the position is unchanged, each candidate in the
   chat is a button that plays it (`Message#current?`); older tables stay as
   plain text.
@@ -119,7 +123,9 @@ process), Minitest.
   While the position is unchanged, those moves are inline buttons in the
   answer (`message_body_with_moves`); other coordinates stay text. Claude
   answers once per position (`Game#claude_advice_entry`; the button disables
-  and the Advisor won't call Claude again). There's no unique index, unlike
+  and the Advisor won't call Claude again). Answers are marked
+  `"kind" => "advice"` in `data` (`Message#advice?`), so Claude's chat
+  replies at the same move won't count as the answer. There's no unique index, unlike
   Ask KataGo, because Claude's future chat replies will share move numbers. It holds the same turn lock as a computer move so
   the position can't change under the answer. `Claude::Position` builds the
   position description (board, moves, KataGo's candidates) shared by every
@@ -243,7 +249,15 @@ process), Minitest.
   `test/models/go/board_sabaki_test.rb`.
 - **Scoring runs in a job, not under the turn lock**: the game's status
   (`playing` → `scoring` → `finished`) already blocks moves, and a stuck
-  `scoring` state becomes retryable after a minute.
+  `scoring` state becomes retryable after a minute. The minute counts from
+  `games.scoring_since`, not `updated_at`: chat messages touch the game,
+  which would keep pushing the retry back.
+- **A Stimulus timer, not `<meta http-equiv="refresh">`, refreshes the page
+  when a wait times out.** Tested in Chrome: removing a refresh tag doesn't
+  cancel it, so after a normal turn (Turbo morphs the tag away) the page
+  would still reload fully later, even after navigating elsewhere, and would
+  wipe anything typed. The controller's timer stops on `disconnect`, and its
+  refresh is a Turbo morph.
 - **Settings use bang readers** (`config.x.claude.max_calls_per_hour!`) so a
   missing setting raises a clear `KeyError` instead of a `nil` comparison.
   Initializers only load at boot; a stale server was the cause once.

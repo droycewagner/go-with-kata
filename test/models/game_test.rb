@@ -62,11 +62,43 @@ class GameTest < ActiveSupport::TestCase
   end
 
   test "a game stuck in scoring can be counted again" do
-    @game.update!(status: :scoring)
+    @game.update!(status: :scoring, scoring_since: Time.current)
     assert_not @game.scoreable?
 
-    @game.update_columns(updated_at: 2.minutes.ago)
+    @game.update_columns(scoring_since: 2.minutes.ago)
     assert @game.scoreable?
+  end
+
+  test "chat activity doesn't hide a stuck count" do
+    @game.update!(status: :scoring, scoring_since: 2.minutes.ago)
+    @game.messages.create!(role: "claude", body: "Good game.", move_number: 0)
+
+    assert @game.reload.scoreable?
+    assert_enqueued_with(job: ScoreGameJob) { @game.request_score! }
+  end
+
+  test "two passes record when counting started" do
+    travel_to Time.zone.local(2026, 11, 27, 14, 0) do
+      @game.play!("pass")
+      @game.play!("pass")
+    end
+
+    assert_equal Time.zone.local(2026, 11, 27, 14, 0), @game.reload.scoring_since
+  end
+
+  test "knows when the current wait times out" do
+    freeze_time do
+      assert_nil @game.wait_ends_at
+
+      @game.update!(thinking_since: Time.current, thinking_player: "katago")
+      assert_equal Time.current + KataGo::MovePicker.max_duration, @game.wait_ends_at
+
+      @game.update!(thinking_since: nil, thinking_player: nil, status: :scoring, scoring_since: Time.current)
+      assert_equal Time.current + Game::SCORING_TIMEOUT, @game.wait_ends_at
+
+      @game.update!(scoring_since: 2.minutes.ago)
+      assert_nil @game.wait_ends_at # stuck: "Count the score" shows instead
+    end
   end
 
   test "a game in progress can't be counted" do
@@ -155,6 +187,15 @@ class GameTest < ActiveSupport::TestCase
     assert @game.thinking?
     assert_equal "Claude", @game.thinking_player_name
     assert_raises(Go::IllegalMove, match: /Claude is already thinking/) { @game.request_move!("katago") }
+  end
+
+  test "only an Ask Claude answer counts as Claude's advice for the position" do
+    @game.messages.create!(role: "claude", body: "A chat reply.", move_number: 0)
+    assert_nil @game.claude_advice_entry
+    assert_nothing_raised { @game.request_advice! }
+
+    advice = @game.messages.create!(role: "claude", body: "Take the center.", move_number: 0, data: { "kind" => "advice" })
+    assert_equal advice, @game.reload.claude_advice_entry
   end
 
   test "Claude can't be asked in a finished game or past the rate limit" do

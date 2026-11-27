@@ -34,7 +34,7 @@ class Claude::AdvisorTest < ActiveSupport::TestCase
 
     assert_equal [ "claude", "White should approach from C3.\n\nE5 is strong.", 1 ],
       [ message.role, message.body, message.move_number ]
-    assert_equal({ "color" => "white", "katago_moves" => [ "C3" ] }, message.data)
+    assert_equal({ "kind" => "advice", "color" => "white", "katago_moves" => [ "C3" ] }, message.data)
     assert_equal 1, @game.moves.count
     assert_equal [ "advice" ], cli.purposes
   end
@@ -46,7 +46,7 @@ class Claude::AdvisorTest < ActiveSupport::TestCase
     prompt = cli.prompts.first
     assert_includes prompt, "Moves so far: 1. black E5"
     assert_includes prompt, "Its top candidates for white"
-    assert_includes prompt, "1. C3: win rate 60%, leads by 1.0 points"
+    assert_includes prompt, "1. C3: win rate 60%, leads by 1 point"
     assert_includes prompt, "It's white's turn. The player to move asks for your read on the position."
   end
 

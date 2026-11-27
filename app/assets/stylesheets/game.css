@@ -252,7 +252,7 @@ p.thinking[aria-busy="true"]::before { margin-right: 0.5em; }
 .candidates :where(th, td) { padding: 0.15rem 0.5rem; white-space: nowrap; }
 .candidates td + td, .candidates th + th { text-align: right; }
 .candidates td:last-child, .candidates th:last-child { text-align: left; }
-.candidates .candidate { padding: 0.05rem 0.45rem; font-size: 0.85rem; white-space: nowrap; }
+.candidates .candidate { padding: 0.05rem 0.3rem; font-size: 0.85rem; white-space: nowrap; }
 
 /* KataGo's suggested moves inside Claude's answers, as inline buttons. */
 .message__body form.button_to { display: inline; }

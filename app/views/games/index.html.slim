@@ -17,7 +17,7 @@ main.container
           tr
             td = link_to "##{game.id}", game, class: "row-link", title: game.result
             td #{game.board_size}×#{game.board_size}
-            td = game.moves.size
+            td = game.moves_count
             td
               - if result[:winner]
                 => stone_icon(result[:winner])

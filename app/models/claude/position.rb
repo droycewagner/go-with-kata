@@ -20,7 +20,7 @@ module Claude
     def color = @game.next_color
 
     # The moves KataGo suggested for the player to move, best first.
-    def katago_moves = candidates.map { |info| info["move"] }
+    def katago_moves = candidates.map { |candidate| candidate["move"] }
 
     def to_s
       board = @game.board
@@ -52,23 +52,20 @@ module Claude
       [ "   #{letters}", *rows ].join("\n")
     end
 
-    # KataGo reports from black's point of view; restate it for the player
-    # to move.
     def candidates
-      Array(@analysis&.dig("moveInfos"))
-        .select { |info| info["move"] && info["winrate"] && info["scoreLead"] }
-        .sort_by { |info| info["order"] }.first(KATAGO_CANDIDATES)
+      @candidates ||= KataGo::Candidates.top(@analysis, color: color, limit: KATAGO_CANDIDATES)
     end
+
+    def points(n) = "#{Go::Score.format_points(n)} #{"point".pluralize(n)}"
 
     def katago_notes
       return "" if candidates.empty?
 
-      lines = candidates.each_with_index.map do |info, i|
-        win_rate = color == "black" ? info["winrate"] : 1 - info["winrate"]
-        lead = (color == "black" ? info["scoreLead"] : -info["scoreLead"]).round(1)
-        standing = lead.zero? ? "even score" : "#{lead.positive? ? "leads" : "trails"} by #{lead.abs} points"
-        "#{i + 1}. #{info["move"]}: win rate #{(win_rate * 100).round}%, #{standing}; " \
-          "likely continuation #{Array(info["pv"]).first(6).join(" ")} (#{info["visits"]} visits)"
+      lines = candidates.each_with_index.map do |candidate, i|
+        lead = candidate["score_lead"]
+        standing = lead.zero? ? "even score" : "#{lead.positive? ? "leads" : "trails"} by #{points(lead.abs)}"
+        "#{i + 1}. #{candidate["move"]}: win rate #{(candidate["win_rate"] * 100).round}%, #{standing}; " \
+          "likely continuation #{candidate["line"].join(" ")} (#{candidate["visits"]} visits)"
       end
 
       "\nKataGo (a strong Go engine) analyzed this position. Its top candidates for #{color}, " \

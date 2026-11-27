@@ -1,7 +1,7 @@
 class Move < ApplicationRecord
   PLAYER_NAMES = { "human" => "You", "claude" => "Claude", "katago" => "KataGo" }.freeze
 
-  belongs_to :game, touch: true
+  belongs_to :game, touch: true, counter_cache: true
 
   validates :color, inclusion: { in: %w[black white] }
   validates :player, inclusion: { in: PLAYER_NAMES.keys }

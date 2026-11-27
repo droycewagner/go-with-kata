@@ -26,7 +26,7 @@ module KataGo
       lead = root["scoreLead"].round(1)
       return "#{win_rate} The score is even." if lead.zero?
 
-      "#{win_rate} #{lead.positive? ? "Black" : "White"} leads by #{lead.abs} points."
+      "#{win_rate} #{lead.positive? ? "Black" : "White"} leads by #{Go::Score.format_points(lead.abs)} #{"point".pluralize(lead.abs)}."
     end
   end
 end

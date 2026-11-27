@@ -37,7 +37,7 @@ module Claude
 
       @game.messages.create!(role: "claude", body: reply["reply"].to_s.strip.truncate(MAX_LENGTH),
         move_number: @game.moves.size,
-        data: { "color" => position.color, "katago_moves" => position.katago_moves })
+        data: { "kind" => "advice", "color" => position.color, "katago_moves" => position.katago_moves })
     end
 
     def prompt(position)

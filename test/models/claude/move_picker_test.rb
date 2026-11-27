@@ -95,7 +95,7 @@ class Claude::MovePickerTest < ActiveSupport::TestCase
     prompt = cli.prompts.first
     assert_includes prompt, "Its top candidates for white"
     assert_includes prompt, "1. E5: win rate 55%, leads by 0.5 points; likely continuation E5 C3 G7 (70 visits)"
-    assert_includes prompt, "2. C3: win rate 60%, leads by 1.0 points"
+    assert_includes prompt, "2. C3: win rate 60%, leads by 1 point"
   end
 
   test "plays without KataGo's analysis when KataGo fails" do

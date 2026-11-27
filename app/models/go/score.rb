@@ -36,6 +36,11 @@ module Go
       @territory[color].size + prisoners(color) + (color == :white ? @komi : 0)
     end
 
+    # Whole numbers without a decimal: 6.5 → "6.5", 3.0 → "3".
+    def self.format_points(n)
+      n == n.to_i ? n.to_i.to_s : n.to_f.to_s
+    end
+
     def result
       margin = total(:black) - total(:white)
       return "Draw" if margin.zero?
@@ -76,8 +81,6 @@ module Go
       points.map { |p| Coordinate.to_s(p) }.sort
     end
 
-    def format_points(n)
-      n == n.to_i ? n.to_i.to_s : n.to_f.to_s
-    end
+    def format_points(n) = self.class.format_points(n)
   end
 end
