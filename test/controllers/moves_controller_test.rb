@@ -1,0 +1,30 @@
+require "test_helper"
+
+class MovesControllerTest < ActionDispatch::IntegrationTest
+  setup { @game = Game.create! }
+
+  test "plays a legal move" do
+    post game_moves_path(@game), params: { coordinate: "E5" }
+
+    assert_redirected_to game_path(@game)
+    assert_equal [ "E5" ], @game.moves.pluck(:coordinate)
+  end
+
+  test "an illegal move is rejected with a message" do
+    @game.play!("E5")
+    post game_moves_path(@game), params: { coordinate: "E5" }
+
+    assert_redirected_to game_path(@game)
+    follow_redirect!
+    assert_select ".alert", /occupied/
+    assert_equal 1, @game.moves.count
+  end
+
+  test "passing twice ends the game" do
+    2.times { post game_moves_path(@game), params: { coordinate: "pass" } }
+    follow_redirect!
+
+    assert_select ".status", /Both players passed/
+    assert_select "button.point:not([disabled])", 0
+  end
+end

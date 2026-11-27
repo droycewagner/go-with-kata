@@ -1,0 +1,23 @@
+<section class="status">
+  <% if game.finished? %>
+    <p><strong>Game over:</strong> <%= game.result %></p>
+  <% else %>
+    <p>
+      <span class="stone-icon stone--<%= game.next_color %>"></span>
+      <strong><%= game.next_color.capitalize %></strong> to play
+    </p>
+  <% end %>
+
+  <p>
+    Move <%= game.moves.size %>
+    <% if (last = game.last_move) %>
+      · last: <%= last.color %> <%= last.coordinate %>
+    <% end %>
+  </p>
+  <p>Captures: black <%= board.captures[:black] %>, white <%= board.captures[:white] %></p>
+  <p>Komi: <%= game.komi %></p>
+
+  <% if game.playing? %>
+    <%= button_to "Pass", game_moves_path(game), params: { coordinate: "pass" }, class: "button" %>
+  <% end %>
+</section>

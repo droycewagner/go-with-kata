@@ -1,0 +1,23 @@
+<% content_for :title, "Game ##{@game.id}" %>
+
+<main class="game">
+  <section class="game__board">
+    <%= render "board", game: @game, board: @board %>
+  </section>
+
+  <aside class="game__panel">
+    <p><%= link_to "← All games", games_path %></p>
+    <h1>Game #<%= @game.id %></h1>
+
+    <% if alert %>
+      <p class="alert"><%= alert %></p>
+    <% end %>
+
+    <%= render "status", game: @game, board: @board %>
+
+    <section class="chat">
+      <h2>Chat</h2>
+      <p class="muted">Claude will be able to talk here soon.</p>
+    </section>
+  </aside>
+</main>
