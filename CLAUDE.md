@@ -97,10 +97,10 @@ process), Minitest.
   extra space (`|  to play`).
 - **Board UI**: a CSS grid with one `button_to` form per intersection. After a
   move the controller redirects back and Turbo morphs the page; computer moves
-  arrive via `broadcasts_refreshes` on `Game`. Our own JavaScript is two
-  small Stimulus controllers: `refresh` (a stuck turn or count times out
-  without a write, so nothing is broadcast, and the page refreshes itself at
-  `Game#wait_ends_at`) and `chat` (below).
+  arrive via `broadcasts_refreshes` on `Game`. Our own JavaScript is small
+  Stimulus controllers: `theme` (the light/dark toggle), `refresh` (a stuck
+  turn or count times out without a write, so nothing is broadcast, and the
+  page refreshes itself at `Game#wait_ends_at`) and `chat` (below).
   The human's own moves live with the board (click a point; Pass and Resign
   sit under the board, where move navigation will go too); KataGo's move and
   Ask Claude sit under the chat. The board and Pass are disabled while it's
@@ -314,6 +314,17 @@ process), Minitest.
   skips the title and focuses the first button, and `autofocus` on the
   dialog itself didn't work in Chrome. Being permanent, an open tab keeps
   its old dialog markup across Turbo visits until a full reload.
+- **The light/dark toggle switches in place.** The choice is a permanent
+  `theme` cookie; the layout renders it as `<html data-theme>`, which Pico
+  follows (no attribute: the system setting), so later page loads don't
+  flash. The banner has two icon buttons, and CSS shows the one that
+  switches away from the theme in effect, which only the browser knows when
+  it comes from the system. The `theme` Stimulus controller sets the
+  attribute and the cookie itself, cross-fading with
+  `document.startViewTransition` (skipped for reduced motion); without
+  JavaScript the form submits to `ThemesController` instead, not through
+  Turbo, which never updates `<html>`'s attributes. Once chosen there's no
+  "back to system" option (clear the cookie).
 - **Settings use bang readers** (`config.x.claude.max_calls_per_hour!`) so a
   missing setting raises a clear `KeyError` instead of a `nil` comparison.
   Initializers only load at boot; a stale server was the cause once.

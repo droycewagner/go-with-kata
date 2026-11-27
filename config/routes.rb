@@ -10,5 +10,7 @@ Rails.application.routes.draw do
     resource :resignation, only: :create
   end
 
+  resource :theme, only: :update
+
   get "up" => "rails/health#show", as: :rails_health_check
 end
