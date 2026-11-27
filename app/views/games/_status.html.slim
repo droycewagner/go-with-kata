@@ -56,15 +56,16 @@ section.status
       - Game::COMPUTER_PLAYERS.each do |player|
         = button_to "#{Move::PLAYER_NAMES[player]}'s move", game_computer_moves_path(game),
             params: { player: player }, class: "outline", disabled: game.thinking?
+      - if game.thinking?
+        - label = "#{game.thinking_player_name} is thinking…"
+        span.thinking role="status" aria-busy="true" aria-label=label title=label
   - elsif game.scoreable?
     .actions
       = button_to "Count the score", game_score_path(game), class: "outline"
 
-  div class=[ "activity", ("activity--reserved" if game.playing?) ]
+  .activity
     - if alert
       p.alert = alert
-    - elsif game.thinking?
-      p.thinking aria-busy="true" #{game.thinking_player_name} is thinking…
     - elsif game.scoring? && !game.scoreable?
       p.thinking aria-busy="true" KataGo is counting the score…
     - elsif game.move_error.present?

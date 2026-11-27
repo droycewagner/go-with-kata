@@ -9,7 +9,7 @@ class ComputerMovesControllerTest < ActionDispatch::IntegrationTest
     end
     follow_redirect!
 
-    assert_select ".thinking", /KataGo is thinking/
+    assert_select ".actions .thinking[aria-label=?]", "KataGo is thinking…"
     assert_select "button.point:not([disabled])", 0
   end
 
