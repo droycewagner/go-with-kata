@@ -31,6 +31,8 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
 12. New-game form (players, 9×9 or 13×13, handicap, komi); KataGo plays
     either color or both, switchable on the player cards; resign.
 13. Human-like KataGo players (1d, 10k) from KataGo's human SL model.
+14. Renamed "Go with Kata" (`ApplicationHelper::APP_NAME`), with the Claude
+    features to go behind a preference if the app is hosted.
 
 ## Next
 
@@ -42,6 +44,21 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
    through the same session.
 
 ## Later (unordered)
+
+- **Hosting it** (to play from a phone or a friend's device). A bundle of
+  questions to settle first:
+  - Claude: the CLI runs on the owner's subscription, so it can't serve
+    other people; hide the Claude features behind a preference (off by
+    default), or switch to an API key with its own budget.
+  - KataGo needs a GPU to be fast (here, Metal); a CPU-only host would need
+    far fewer visits or the human-like players only. Hosting cost follows.
+  - Accounts or at least per-player games: today every game is visible to
+    anyone who can reach the server.
+  - A phone layout pass (the narrow layout works but hasn't been designed
+    for touch).
+  - Deployment: one machine with SQLite and the long-lived KataGo process
+    fits Rails 8's defaults (Kamal); Solid Queue/Cable instead of the async
+    adapters.
 
 - Known issues to address with the features that expose them (from a code
   review):

@@ -7,9 +7,11 @@ subscription; KataGo runs as a local program.
 
 ## Rules for Claude in this repo
 
-- **Never run git or gh commands.** The owner does all version control. This
-  is also enforced by a deny rule in `.claude/settings.json`. When a chunk of
-  work is ready, say so and suggest a commit message.
+- **Git is read-only for Claude; the owner does all version control.** Read
+  commands (status, diff, log, show, blame, …) are allowed; anything that
+  writes history or the working tree (commit, push, merge, rebase, reset,
+  stash, checkout, …) is denied, other git commands ask first, and `gh` is
+  denied. See `.claude/settings.json`.
 - The owner is an experienced Rails developer. Prefer plain Rails 8
   conventions and defaults over cleverness; keep code easy to read. Explain
   anything that departs from standard Rails.
@@ -50,7 +52,7 @@ Update this file and `CLAUDE.local.md` as part of the work, not afterwards:
   notes, with KataGo's suggested moves as inline buttons). Computer move
   comments appear in the chat. The game page has a scoreboard card (players,
   captures, komi, who's to move), a scrolling chat, and the board. The app is
-  called "Go with Claude". New games are set up in a dialog (who plays each
+  called "Go with Kata" for now (`ApplicationHelper::APP_NAME`). New games are set up in a dialog (who plays each
   color, 9×9 or 13×13, handicap, komi); KataGo can play either color or both,
   at full strength or as a human-like 1d or 10k, switchable during the game
   from the player cards; players can resign.

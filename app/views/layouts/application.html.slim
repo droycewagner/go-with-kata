@@ -1,10 +1,10 @@
 doctype html
 html lang="en" data-theme=cookies[:theme].presence_in(ThemesController::THEMES)
   head
-    title = content_for(:title) || "Go with Claude"
+    title = content_for(:title) || page_title
     meta name="viewport" content="width=device-width,initial-scale=1"
     meta name="apple-mobile-web-app-capable" content="yes"
-    meta name="application-name" content="Go with Claude"
+    meta name="application-name" content=ApplicationHelper::APP_NAME
     meta name="mobile-web-app-capable" content="yes"
     = csrf_meta_tags
     = csp_meta_tag
@@ -33,7 +33,7 @@ html lang="en" data-theme=cookies[:theme].presence_in(ThemesController::THEMES)
               span.brand__mark aria-hidden="true"
                 span.stone-icon.stone--black
                 span.stone-icon.stone--white
-              | Go with Claude
+              = ApplicationHelper::APP_NAME
           - if content_for?(:breadcrumb)
             li = yield :breadcrumb
         ul

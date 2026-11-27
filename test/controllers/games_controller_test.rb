@@ -270,4 +270,12 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     get root_path, headers: { "User-Agent" => "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36" }
     assert_response :success
   end
+
+  test "pages carry the app's name in the title and the banner" do
+    game = Game.create!
+    get game_path(game)
+
+    assert_select "title", "Game #{game.id} · Go with Kata"
+    assert_select "header.topbar .brand", /Go with Kata/
+  end
 end

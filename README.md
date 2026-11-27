@@ -1,6 +1,6 @@
 # go-server
 
-Go with Claude: play Go in the browser with KataGo as a strong opponent and
+Go with Kata: play Go in the browser with KataGo as a strong opponent and
 Claude (through the Claude Code CLI) to talk the position through. A personal
 Rails 8 app that runs locally.
 
