@@ -1,5 +1,5 @@
 class Move < ApplicationRecord
-  belongs_to :game
+  belongs_to :game, touch: true
 
   validates :color, inclusion: { in: %w[black white] }
   validates :number, numericality: { greater_than: 0 }

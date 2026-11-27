@@ -13,7 +13,7 @@
             class: point_classes(x, y, size),
             form_class: "point-form",
             title: coordinate,
-            disabled: stone.present? || game.finished? do %>
+            disabled: stone.present? || game.finished? || game.claude_thinking? do %>
         <% if stone %>
           <span class="stone stone--<%= stone %> <%= "last-move" if coordinate == last %>"></span>
         <% else %>

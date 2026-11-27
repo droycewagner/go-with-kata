@@ -10,7 +10,19 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_27_165056) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_27_171106) do
+  create_table "claude_calls", force: :cascade do |t|
+    t.integer "game_id"
+    t.string "purpose", null: false
+    t.integer "duration_ms"
+    t.decimal "cost_usd", precision: 8, scale: 4
+    t.string "error"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_at"], name: "index_claude_calls_on_created_at"
+    t.index ["game_id"], name: "index_claude_calls_on_game_id"
+  end
+
   create_table "games", force: :cascade do |t|
     t.integer "board_size", default: 9, null: false
     t.decimal "komi", precision: 4, scale: 1, default: "7.0", null: false
@@ -18,6 +30,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_165056) do
     t.string "result"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "claude_requested_at"
+    t.string "claude_error"
   end
 
   create_table "moves", force: :cascade do |t|
@@ -27,9 +41,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_165056) do
     t.string "coordinate", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "by_claude", default: false, null: false
+    t.text "comment"
     t.index ["game_id", "number"], name: "index_moves_on_game_id_and_number", unique: true
     t.index ["game_id"], name: "index_moves_on_game_id"
   end
 
+  add_foreign_key "claude_calls", "games"
   add_foreign_key "moves", "games"
 end

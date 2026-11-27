@@ -1,3 +1,5 @@
+<% last = game.last_move %>
+
 <section class="status">
   <% if game.finished? %>
     <p><strong>Game over:</strong> <%= game.result %></p>
@@ -10,14 +12,29 @@
 
   <p>
     Move <%= game.moves.size %>
-    <% if (last = game.last_move) %>
-      · last: <%= last.color %> <%= last.coordinate %>
+    <% if last %>
+      · last: <%= last.color %> <%= last.coordinate %><%= " (Claude)" if last.by_claude? %>
     <% end %>
   </p>
   <p>Captures: black <%= board.captures[:black] %>, white <%= board.captures[:white] %></p>
   <p>Komi: <%= game.komi %></p>
 
+  <% if last&.by_claude? && last.comment.present? %>
+    <blockquote class="claude-comment"><%= last.comment %></blockquote>
+  <% end %>
+
+  <% if game.claude_thinking? %>
+    <p class="thinking">Claude is thinking…</p>
+  <% elsif game.claude_error.present? %>
+    <p class="alert">Claude couldn't move: <%= game.claude_error %></p>
+  <% end %>
+
   <% if game.playing? %>
-    <%= button_to "Pass", game_moves_path(game), params: { coordinate: "pass" }, class: "button" %>
+    <div class="actions">
+      <%= button_to "Pass", game_moves_path(game), params: { coordinate: "pass" },
+            class: "button", disabled: game.claude_thinking? %>
+      <%= button_to "Claude's move", game_claude_move_path(game),
+            class: "button", disabled: game.claude_thinking? %>
+    </div>
   <% end %>
 </section>

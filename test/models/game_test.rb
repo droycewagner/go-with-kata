@@ -1,6 +1,8 @@
 require "test_helper"
 
 class GameTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
   setup { @game = Game.create! }
 
   test "defaults to a 9x9 game in progress with black to play" do
@@ -49,5 +51,40 @@ class GameTest < ActiveSupport::TestCase
     assert @game.finished?
     assert_equal "Both players passed", @game.result
     assert_raises(Go::IllegalMove) { @game.play!("C3") }
+  end
+
+  test "requesting a Claude move locks the game and queues the job" do
+    assert_enqueued_with(job: ClaudeMoveJob, args: [ @game ]) { @game.request_claude_move! }
+
+    assert @game.claude_thinking?
+    assert_raises(Go::IllegalMove, match: /already thinking/) { @game.request_claude_move! }
+    assert_raises(Go::IllegalMove, match: /still thinking/) { @game.play!("E5") }
+  end
+
+  test "a Claude turn that never finished expires" do
+    @game.update!(claude_requested_at: (Claude::MovePicker.max_duration + 1.minute).ago)
+
+    assert_not @game.claude_thinking?
+    assert_nothing_raised { @game.request_claude_move! }
+  end
+
+  test "Claude can't move in a finished game or past the rate limit" do
+    with_fake_claude("move", max_calls_per_hour: 0) do
+      assert_raises(Claude::RateLimited) { @game.request_claude_move! }
+    end
+
+    @game.update!(status: :finished)
+    assert_raises(Go::IllegalMove, match: /over/) { @game.request_claude_move! }
+  end
+
+  test "a move clears Claude's last error" do
+    @game.update!(claude_error: "API Error: 529 Overloaded")
+    @game.play!("E5")
+
+    assert_nil @game.reload.claude_error
+  end
+
+  test "accepts pass with stray whitespace" do
+    assert @game.play!(" pass ").pass?
   end
 end

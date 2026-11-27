@@ -55,5 +55,9 @@ another port (e.g. 3001) and stop it afterwards.
   repo, so it doesn't load this file or touch the project.
 - Prompts are rebuilt from the database each time (game state, move list, chat
   history) rather than relying on a long-lived CLI session.
-- Claude's moves are validated by the rules engine. If a move is illegal,
-  re-prompt a limited number of times, then pass.
+- Claude's moves are validated by the rules engine. An illegal move is sent
+  back with the reason (3 attempts in all); after that the turn fails with an
+  error. Claude never passes unless it chose to.
+- Every CLI call goes through `Claude::Cli`, which logs it as a `ClaudeCall`
+  and refuses once `max_calls_per_hour` is reached (`config/initializers/claude.rb`).
+  Tests use `test/support/fake_claude.rb` instead of the real CLI.

@@ -1,4 +1,5 @@
 <% content_for :title, "Game ##{@game.id}" %>
+<%= turbo_stream_from @game %>
 
 <main class="game">
   <section class="game__board">

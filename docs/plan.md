@@ -1,6 +1,6 @@
 # Plan
 
-Status: steps 0–3 done (playable two-player board with a tested rules engine).
+Status: steps 0–3 done, step 4 started (a "Claude's move" button; an automatic Claude color is next).
 
 ## Goal for the first session
 
