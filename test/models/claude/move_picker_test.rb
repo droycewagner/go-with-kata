@@ -25,11 +25,11 @@ class Claude::MovePickerTest < ActiveSupport::TestCase
       ]
     }.freeze
 
-    def analyze(_game) = ANALYSIS
+    def analyze(_game, **) = ANALYSIS
   end
 
   class BrokenEngine
-    def analyze(_game) = raise(KataGo::Failed, "could not load model")
+    def analyze(_game, **) = raise(KataGo::Failed, "could not load model")
   end
 
   setup { @game = Game.create! }

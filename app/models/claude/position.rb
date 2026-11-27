@@ -6,7 +6,7 @@ module Claude
     KATAGO_CANDIDATES = 5
 
     def self.with_analysis(game, engine: KataGo::Engine.new)
-      new(game, analysis: engine.analyze(game))
+      new(game, analysis: game.katago_analysis(engine: engine))
     rescue KataGo::Error => e
       Rails.logger.warn("Describing the position without KataGo's analysis: #{e.message}")
       new(game)

@@ -11,7 +11,7 @@ module KataGo
     end
 
     def play!
-      analysis = @engine.analyze(@game)
+      analysis = @game.katago_analysis(engine: @engine)
       best = analysis.fetch("moveInfos").min_by { |info| info["order"] }
       raise Failed, "KataGo suggested no moves" unless best
 

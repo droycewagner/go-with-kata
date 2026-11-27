@@ -37,6 +37,21 @@ class Game < ApplicationRecord
     moves.last
   end
 
+  # KataGo's analysis of the current position. It's saved with the move count
+  # it belongs to, so "Ask Claude" and "KataGo's move" on the same position
+  # share one search (and KataGo plays the move Claude was shown).
+  def katago_analysis(engine: KataGo::Engine.new)
+    visits = Rails.configuration.x.katago.max_visits!
+    saved = analysis
+    if saved && saved["move_number"] == moves.size && saved["visits"] >= visits
+      return saved["answer"]
+    end
+
+    answer = engine.analyze(self, max_visits: visits)
+    update_columns(analysis: { "move_number" => moves.size, "visits" => visits, "answer" => answer })
+    answer
+  end
+
   # Computer players' move comments and Claude's answers in game order: a
   # move's comment comes before answers given after that move.
   def chat_entries

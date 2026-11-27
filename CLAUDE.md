@@ -88,14 +88,17 @@ process), Minitest.
   move the controller redirects back and Turbo morphs the page; computer moves
   arrive via `broadcasts_refreshes` on `Game`. No JavaScript of our own.
   The human's own moves live with the board (click a point; Pass sits under
-  the board, where move navigation will go too); the computer players'
-  buttons are in the side panel.
+  the board, where move navigation will go too); KataGo's move and Ask Claude
+  sit under the chat.
 - **Chat** (`games/_chat`): `Game#chat_entries` merges computer move
   comments and `Message`s in game order. The log scrolls with no JavaScript:
   it's `flex-direction: column-reverse` with the newest entry first in the
-  markup, so browsers start it scrolled to the bottom. The side panel is
-  exactly as tall as the board column (`contain: size` keeps the chat from
-  growing the page); on narrow screens the chat gets a max height instead.
+  markup, so browsers start it scrolled to the bottom.
+- **Game page layout** is a two-row grid: board | status and chat, then
+  Pass | KataGo's move and Ask Claude. The panel is exactly as tall as the
+  board (`contain: size` keeps the chat from growing the row), so the board
+  and chat end together and the button rows line up. Narrow screens stack
+  board, Pass, panel, buttons, and the chat gets a max height.
 - **Computer players**: `Game#request_move!(player)` → `ComputerMoveJob` →
   `Claude::MovePicker` or `KataGo::MovePicker`, which call `Game#play!`.
   `moves.player` records who played each move (`human`, `claude`, `katago`).
@@ -154,6 +157,16 @@ process), Minitest.
   matched KataGo's #1 5 times, lost 2.7 points per move on average (worst
   9.8), and took ~12s per move. So Claude adds explanation, not strength:
   "Claude's move" is KataGo's move plus commentary.
+- **Ask Claude reads like analysis notes, not commentary.** Its system
+  prompt asks for concrete groups, weaknesses, and candidate moves with
+  coordinates and continuations, and rules out characterizing the game ("a
+  tough spot") and general advice or encouragement, which added little.
+- **One KataGo search per position** (`Game#katago_analysis`): the latest
+  analysis is saved in `games.analysis` with its move count and visits, so
+  "Ask Claude" followed by "KataGo's move" searches once, and KataGo plays the
+  candidate Claude was shown (KataGo's nnRandomize could otherwise reorder
+  close moves). It's a column, not Rails.cache, because the cache is off in
+  development by default.
 - **Where a Claude move's ~3.5s goes** (measured): KataGo analysis ~0.3–0.7s,
   starting the `claude` CLI ~0.8s, then the API: ~2.4s to the first token
   (about 7k mostly uncached prompt tokens, including the CLI's own setup,

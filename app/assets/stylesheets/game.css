@@ -82,18 +82,26 @@ form.button_to button { width: auto; margin-bottom: 0; }
 
 /* ---- Game page ---- */
 
-/* Board beside the panel, stacked on narrow screens. The panel is exactly as
-   tall as the board column (contain: size keeps the chat's content from
-   growing it); the chat fills what's left and scrolls. */
+/* Two rows: board | panel, then Pass | computer buttons. The panel is exactly
+   as tall as the board (contain: size keeps the chat's content from growing
+   the row), so the board and chat end together and the button rows line up.
+   Narrow screens stack board, Pass, panel, buttons. */
 .game {
   display: grid;
   grid-template-columns: max-content minmax(18rem, 30rem);
-  gap: 1.5rem;
+  grid-template-areas: "board panel" "board-actions actions";
+  column-gap: 1.5rem;
+  row-gap: 0.75rem;
 }
-.game__board { align-self: start; }
-.game__panel { display: flex; flex-direction: column; contain: size; }
+.game__board { grid-area: board; margin: 0; } /* Pico gives sections a bottom margin */
+.game__panel { grid-area: panel; display: flex; flex-direction: column; contain: size; }
+.game > .board-actions { grid-area: board-actions; }
+.game > .actions { grid-area: actions; }
 @media (max-width: 52rem) {
-  .game { grid-template-columns: 1fr; }
+  .game {
+    grid-template-columns: 1fr;
+    grid-template-areas: "board" "board-actions" "panel" "actions";
+  }
   .game__panel { contain: none; }
   .chat__log { max-height: 60vh; }
 }
@@ -150,8 +158,6 @@ p.thinking[aria-busy="true"]::before { margin-right: 0.5em; }
   font-size: 0.7rem; color: var(--line); opacity: 0.8;
   min-height: var(--label);
 }
-
-.board-actions { margin-top: 0.75rem; }
 
 /* Each intersection is a button (a one-button form); undo Pico's styling. */
 .point-form { display: contents; }

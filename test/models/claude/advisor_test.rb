@@ -18,7 +18,7 @@ class Claude::AdvisorTest < ActiveSupport::TestCase
   end
 
   class FakeEngine
-    def analyze(_game)
+    def analyze(_game, **)
       { "moveInfos" => [ { "order" => 0, "move" => "C3", "winrate" => 0.4, "scoreLead" => -1.0, "visits" => 50, "pv" => %w[C3 G7] } ] }
     end
   end

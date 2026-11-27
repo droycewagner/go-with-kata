@@ -2,14 +2,25 @@
 - content_for :breadcrumb, "Game #{@game.id}"
 = turbo_stream_from @game
 
+/ A two-row grid: board | status and chat, then Pass | the computer buttons,
+/ so the board and chat end together and both button rows line up.
 main.game.container
   section.game__board
     = render "board", game: @game, board: @board
-    - if @game.playing?
-      .board-actions
-        = button_to "Pass", game_moves_path(@game), params: { coordinate: "pass" },
-            class: "secondary outline", disabled: @game.thinking?
 
   aside.game__panel
     = render "status", game: @game, board: @board
     = render "chat", game: @game
+
+  - if @game.playing?
+    .board-actions
+      = button_to "Pass", game_moves_path(@game), params: { coordinate: "pass" },
+          class: "secondary outline", disabled: @game.thinking?
+
+    .actions
+      = button_to "KataGo's move", game_computer_moves_path(@game), params: { player: "katago" },
+          class: "outline", disabled: @game.thinking?
+      = button_to "Ask Claude", game_advice_path(@game), class: "outline", disabled: @game.thinking?
+      - if @game.thinking?
+        - label = "#{@game.thinking_player_name} is thinking…"
+        span.thinking role="status" aria-busy="true" aria-label=label title=label
