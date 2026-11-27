@@ -49,4 +49,12 @@ class Claude::AdvisorTest < ActiveSupport::TestCase
     assert_includes prompt, "1. C3: win rate 60%, leads by 1.0 points"
     assert_includes prompt, "It's white's turn. The player to move asks for your read on the position."
   end
+
+  test "doesn't ask Claude again for a position it already answered" do
+    first = Claude::Advisor.new(@game, cli: FakeCli.new({ "reply" => "Approach." }), engine: FakeEngine.new).answer!
+    cli = FakeCli.new({ "reply" => "Something else." })
+
+    assert_equal first, Claude::Advisor.new(@game, cli: cli, engine: FakeEngine.new).answer!
+    assert_empty cli.prompts
+  end
 end

@@ -17,23 +17,48 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
    goscorer (scoring); Sabaki's rule test cases.
 6. Faster KataGo: one long-lived process and 100 visits per move (~0.4–1s).
 7. Claude sees KataGo's top candidates in its move prompt (as context only).
-8. UI pass with Pico CSS: slim top bar, one-line status, games table,
-   board that fits narrow screens, chat-shaped right column.
+8. UI pass with Pico CSS: walnut banner with a stone mark, games table
+   (sorted by last played, clickable rows, Go-notation results), restyled
+   board, two-row game layout (board | scoreboard and chat, then Pass |
+   computer buttons), scrolling chat, light and dark mode.
 9. "Ask Claude" replaces "Claude's move": Claude's read on the position,
    posted to the chat (`Message`); the app is now "Go with Claude".
-10. "Ask KataGo": top candidates in the chat, clickable to play.
+10. "Ask KataGo": top candidates in the chat, clickable to play, once per
+    position; the analysis is saved per position and shared with "Ask Claude"
+    and "KataGo's move".
+11. Claude's answers turn KataGo's suggested moves into inline buttons;
+    computer move comments live in the chat.
 
 ## Next
 
-1. **Chat panel.** Messages exist (Claude's answers to "Ask Claude"); next is
-   a form for the player's own messages, a session per game so Claude keeps
-   the conversation, and computer move comments in the chat.
+1. **Player chat.** A form for the player's own messages, answered by
+   Claude with a session per game (one long-lived `claude` process with
+   `--input-format stream-json`; see the decisions in `CLAUDE.md`).
 2. **Automatic opponent.** A per-game setting for which color Claude or
    KataGo plays; after a human move, request the computer's move
    automatically. No computer-vs-computer autoplay.
 
 ## Later (unordered)
 
+- Known issues to address with the features that expose them (from a code
+  review):
+  - Before player chat: `Game#claude_advice_entry` treats any Claude message
+    at the current move as the "Ask Claude" answer; mark advice (e.g. in
+    `messages.data`) so chat replies don't disable "Ask Claude".
+  - Before player chat: detect stuck scoring with a dedicated
+    `scoring_since` column. Chat messages touch `games.updated_at`, which
+    `scoreable?` and `request_score!` rely on today.
+  - Before undo: saved analysis, "Ask KataGo" entries (and their unique
+    index), and clickable moves are keyed on the move count. After an undo
+    and a different move they'd refer to the wrong position. Key them on the
+    position (e.g. the last move's id) or clear them on undo.
+  - Before handicap: `Game#next_color` and `GamesHelper#move_color` assume
+    black moves first, and KataGo queries send no `initialStones`.
+  - The page doesn't refresh by itself when a stuck turn or scoring times
+    out (nothing is written, so nothing is broadcast); a reload shows it.
+  - Small cleanups: one shared helper for KataGo's candidates (now in both
+    `Game#post_katago_candidates!` and `Claude::Position`), one
+    `format_points`, and a moves counter cache for the games list.
 - (Should do) Start KataGo in the background when the Rails server boots,
   so the first KataGo move doesn't pay the ~0.9s startup (it then runs
   whenever the server does)

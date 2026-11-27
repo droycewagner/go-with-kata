@@ -27,4 +27,17 @@ class AdviceControllerTest < ActionDispatch::IntegrationTest
     assert_select ".chat .message--claude .message__meta .stone--black"
     assert_select ".chat .message--claude .message__body", text: "Take the center."
   end
+
+  test "Claude can be asked once per position" do
+    @game.messages.create!(role: "claude", body: "Take the center.", move_number: 0)
+
+    assert_no_enqueued_jobs(only: ClaudeAdviceJob) { post game_advice_path(@game) }
+    follow_redirect!
+    assert_select ".alert", /Claude already answered for this position/
+    assert_select ".actions form[action=?] button[disabled]", game_advice_path(@game)
+
+    @game.play!("E5")
+    get game_path(@game)
+    assert_select ".actions form[action=?] button:not([disabled])", game_advice_path(@game)
+  end
 end

@@ -25,7 +25,8 @@ module Subprocess
 
       unless wait.join(timeout)
         kill(wait.pid)
-        [ wait, writer, out, err ].each(&:join)
+        # Bounded: a grandchild that left the group could hold the pipes open.
+        [ wait, writer, out, err ].each { |thread| thread.join(5) }
         raise Timeout, "no answer within #{timeout.inspect}"
       end
       writer.join

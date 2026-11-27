@@ -43,13 +43,17 @@ Update this file and `CLAUDE.local.md` as part of the work, not afterwards:
 
 ## Status
 
-- Done: rules engine, playable board, "KataGo's move" (plays for whichever
-  color is up), "Ask Claude" (Claude's read on the position, posted to the
-  chat), scoring with KataGo's ownership map when both players pass. The app
-  is called "Go with Claude".
-- Claude's move prompt includes KataGo's analysis (see Decisions).
-- Next, in order: the chat panel; a per-game setting for which color a
-  computer player plays automatically.
+- Done: rules engine, playable board, scoring with KataGo's ownership map
+  when both players pass, and three helpers under the chat: "KataGo's move"
+  (plays for whichever color is up), "Ask KataGo" (top candidates in the chat,
+  clickable to play, once per position), and "Ask Claude" (Claude's analysis
+  notes, with KataGo's suggested moves as inline buttons). Computer move
+  comments appear in the chat. The game page has a scoreboard card (players,
+  captures, komi, who's to move), a scrolling chat, and the board. The app is
+  called "Go with Claude".
+- Next, in order: the player's own chat messages with a Claude session per
+  game; a per-game setting for which color a computer player plays
+  automatically; move navigation / undo.
 - See `docs/plan.md` for the longer roadmap.
 
 ## Stack and commands
@@ -113,7 +117,10 @@ process), Minitest.
   `Claude::Advisor`, which posts a `Message` (role `claude`, with the move
   number it refers to, and in `data` the KataGo moves Claude was shown).
   While the position is unchanged, those moves are inline buttons in the
-  answer (`message_body_with_moves`); other coordinates stay text. It holds the same turn lock as a computer move so
+  answer (`message_body_with_moves`); other coordinates stay text. Claude
+  answers once per position (`Game#claude_advice_entry`; the button disables
+  and the Advisor won't call Claude again). There's no unique index, unlike
+  Ask KataGo, because Claude's future chat replies will share move numbers. It holds the same turn lock as a computer move so
   the position can't change under the answer. `Claude::Position` builds the
   position description (board, moves, KataGo's candidates) shared by every
   Claude prompt.

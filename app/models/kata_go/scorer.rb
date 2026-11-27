@@ -16,7 +16,9 @@ module KataGo
       answer = @engine.analyze(@game, max_visits: Rails.configuration.x.katago.scoring_visits!, include_ownership: true)
       ownership = ownership_by_point(answer.fetch("ownership"))
       score = Go::Score.new(board, dead_stones: dead_stones(board, ownership), komi: @game.komi)
-      @game.update!(status: :finished, result: score.result, score: score.to_h)
+      @game.with_lock do # only while still scoring: another job may have finished
+        @game.update!(status: :finished, result: score.result, score: score.to_h) if @game.scoring?
+      end
     end
 
     private

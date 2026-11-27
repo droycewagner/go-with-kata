@@ -12,10 +12,6 @@ class Move < ApplicationRecord
     coordinate == "pass"
   end
 
-  def by_computer?
-    player != "human"
-  end
-
   def player_name
     PLAYER_NAMES.fetch(player)
   end

@@ -35,4 +35,25 @@ class ComputerMoveJobTest < ActiveJob::TestCase
     assert_not @game.reload.thinking?
     assert_match(/something went wrong/, @game.move_error)
   end
+
+  test "a move the game refuses ends the turn with that reason" do
+    @game.request_move!("katago")
+    @game.update_columns(status: "finished")
+    with_fake_katago("best") { ComputerMoveJob.perform_now(@game, "katago") }
+
+    assert_equal "KataGo couldn't move: the game is over", @game.reload.move_error
+    assert_nil @game.thinking_player
+  end
+
+  test "an expired turn doesn't release a newer turn's lock" do
+    @game.request_move!("claude")
+    stale = Game.find(@game.id)
+    @game.update_columns(thinking_since: 1.hour.ago) # Claude's turn expired...
+    @game.reload.request_move!("katago")             # ...and KataGo took over
+
+    stale.finish_turn!(error: "timeout")
+
+    assert_equal "katago", @game.reload.thinking_player
+    assert @game.thinking?
+  end
 end

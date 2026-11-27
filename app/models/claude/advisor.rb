@@ -30,6 +30,8 @@ module Claude
     end
 
     def answer!
+      return @game.claude_advice_entry if @game.claude_advice_entry # never pay for a duplicate
+
       position = Position.with_analysis(@game, engine: @engine)
       reply = @cli.call(prompt(position), system_prompt: SYSTEM_PROMPT, schema: SCHEMA, purpose: "advice", game: @game)
 

@@ -77,6 +77,12 @@ class Game < ApplicationRecord
     katago_candidates_entry
   end
 
+  # Claude's "Ask Claude" answer for the current position, if any. (When the
+  # player can chat, Claude's replies will need telling apart from these.)
+  def claude_advice_entry
+    messages.find { |message| message.role == "claude" && message.move_number == moves.size }
+  end
+
   # KataGo's candidates already in the chat for the current position, if any.
   def katago_candidates_entry
     messages.find { |message| message.role == "katago" && message.move_number == moves.size }
@@ -136,6 +142,7 @@ class Game < ApplicationRecord
   # the turn lock so the position can't change under the answer.
   def request_advice!
     raise Go::IllegalMove, "the game is over" unless playing?
+    raise Go::IllegalMove, "Claude already answered for this position" if claude_advice_entry
     raise Go::IllegalMove, "#{thinking_player_name} is already thinking" if thinking?
     ClaudeCall.check_rate_limit!
 
@@ -163,13 +170,21 @@ class Game < ApplicationRecord
     ScoreGameJob.perform_later(self)
   end
 
+  # Only while still scoring, so a duplicate scoring job can't undo a result.
   def scoring_failed!(message)
-    update!(status: :finished, result: "Both players passed", move_error: message)
+    with_lock do
+      update!(status: :finished, result: "Both players passed", move_error: message) if scoring?
+    end
   end
 
+  # Releases the lock only if it's still the one this turn claimed: a job
+  # whose lock expired must not unlock a newer turn.
   def finish_turn!(error: nil, action: "move")
     message = "#{thinking_player_name} couldn't #{action}: #{error}" if error
-    update!(thinking_since: nil, thinking_player: nil, move_error: message)
+    released = Game.where(id: id, thinking_since: thinking_since)
+      .update_all(thinking_since: nil, thinking_player: nil, move_error: message, updated_at: Time.current)
+    reload
+    broadcast_refresh_later if released.positive?
   end
 
   private
@@ -177,7 +192,7 @@ class Game < ApplicationRecord
   # Only succeeds if nobody else claimed the turn since we loaded this game,
   # so two quick clicks can't both start one.
   def claim_turn!(player)
-    claimed = Game.where(id: id, thinking_since: thinking_since)
+    claimed = Game.where(id: id, status: "playing", thinking_since: thinking_since)
       .update_all(thinking_since: Time.current, thinking_player: player, move_error: nil, updated_at: Time.current)
     raise Go::IllegalMove, "another player is already thinking" if claimed.zero?
 
