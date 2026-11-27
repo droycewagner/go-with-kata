@@ -34,4 +34,13 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
 
     assert_select "button.point[title=E5][disabled] .stone--black.last-move"
   end
+
+  test "shows who made the last move and their comment" do
+    game = Game.create!
+    game.play!("E5", player: "katago", comment: "Black's win rate: 55%.")
+    get game_path(game)
+
+    assert_select ".status p", /last: black E5 \(KataGo\)/
+    assert_select ".comment--katago", text: "KataGo: Black's win rate: 55%."
+  end
 end

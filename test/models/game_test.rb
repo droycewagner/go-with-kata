@@ -7,7 +7,7 @@ class GameTest < ActiveSupport::TestCase
 
   test "defaults to a 9x9 game in progress with black to play" do
     assert_equal 9, @game.board_size
-    assert_equal 7.0, @game.komi
+    assert_equal 6.5, @game.komi
     assert @game.playing?
     assert_equal "black", @game.next_color
   end
@@ -101,5 +101,17 @@ class GameTest < ActiveSupport::TestCase
 
   test "accepts pass with stray whitespace" do
     assert @game.play!(" pass ").pass?
+  end
+
+  test "komi must be a multiple of 0.5" do
+    assert Game.new(komi: 7.5).valid?
+    assert_not Game.new(komi: 6.3).valid?
+  end
+
+  test "a move that loses a race with another move is rejected cleanly" do
+    @game.moves.load
+    Move.create!(game: @game, number: 1, color: "black", coordinate: "C3")
+
+    assert_raises(Go::IllegalMove, match: /just played/) { @game.play!("E5") }
   end
 end

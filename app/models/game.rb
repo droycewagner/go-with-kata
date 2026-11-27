@@ -8,6 +8,8 @@ class Game < ApplicationRecord
   enum :status, { playing: "playing", finished: "finished" }, default: :playing
 
   validates :board_size, inclusion: { in: BOARD_SIZES }
+  validates :komi, numericality: true
+  validate :komi_is_a_multiple_of_a_half
 
   broadcasts_refreshes
 
@@ -46,6 +48,8 @@ class Game < ApplicationRecord
       update!(status: :finished, result: "Both players passed") if two_passes_in_a_row?
       move
     end
+  rescue ActiveRecord::RecordNotUnique
+    raise Go::IllegalMove, "another move was just played; reload and try again"
   end
 
   def thinking?
@@ -82,6 +86,10 @@ class Game < ApplicationRecord
   def normalize(coordinate)
     return "pass" if coordinate.to_s.strip.casecmp?("pass")
     Go::Coordinate.to_s(Go::Coordinate.parse(coordinate, board_size))
+  end
+
+  def komi_is_a_multiple_of_a_half
+    errors.add(:komi, "must be a multiple of 0.5") if komi && !(komi * 2).frac.zero?
   end
 
   def two_passes_in_a_row?

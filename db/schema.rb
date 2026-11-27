@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_27_172953) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_27_174233) do
   create_table "claude_calls", force: :cascade do |t|
     t.integer "game_id"
     t.string "purpose", null: false
@@ -25,7 +25,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_172953) do
 
   create_table "games", force: :cascade do |t|
     t.integer "board_size", default: 9, null: false
-    t.decimal "komi", precision: 4, scale: 1, default: "7.0", null: false
+    t.decimal "komi", precision: 4, scale: 1, default: "6.5", null: false
     t.string "status", default: "playing", null: false
     t.string "result"
     t.datetime "created_at", null: false

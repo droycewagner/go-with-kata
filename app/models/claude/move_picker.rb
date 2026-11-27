@@ -56,7 +56,7 @@ module Claude
       color = @game.next_color
 
       <<~TEXT
-        Board: #{@game.board_size}x#{@game.board_size}, komi #{@game.komi}.
+        Board: #{@game.board_size}x#{@game.board_size}. Japanese rules (territory scoring), komi #{@game.komi}.
         Captures so far: black #{board.captures[:black]}, white #{board.captures[:white]}.
         Moves so far: #{move_list}
 

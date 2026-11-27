@@ -30,6 +30,7 @@ class Claude::MovePickerTest < ActiveSupport::TestCase
     @game.play!("E5")
     prompt = Claude::MovePicker.new(@game).prompt
 
+    assert_includes prompt, "Japanese rules (territory scoring), komi 6.5"
     assert_includes prompt, "Moves so far: 1. black E5"
     assert_includes prompt, "   A B C D E F G H J"
     assert_includes prompt, " 5 . . . . X . . . ."

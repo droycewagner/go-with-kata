@@ -22,9 +22,11 @@ module KataGo
 
     # KataGo reports from black's point of view (reportAnalysisWinratesAs).
     def evaluation(root)
+      win_rate = "Black's win rate: #{(root["winrate"] * 100).round}%."
       lead = root["scoreLead"].round(1)
-      leader = lead.negative? ? "White" : "Black"
-      "Black's win rate: #{(root["winrate"] * 100).round}%. #{leader} leads by #{lead.abs} points."
+      return "#{win_rate} The score is even." if lead.zero?
+
+      "#{win_rate} #{lead.positive? ? "Black" : "White"} leads by #{lead.abs} points."
     end
   end
 end

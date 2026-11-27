@@ -18,4 +18,13 @@ class KataGo::MovePickerTest < ActiveSupport::TestCase
   ensure
     ENV.delete("FAKE_KATAGO_MOVE")
   end
+
+  test "calls a near-zero lead even" do
+    ENV["FAKE_KATAGO_LEAD"] = "-0.04"
+    move = with_fake_katago("best") { KataGo::MovePicker.new(@game).play! }
+
+    assert_equal "Black's win rate: 62%. The score is even.", move.comment
+  ensure
+    ENV.delete("FAKE_KATAGO_LEAD")
+  end
 end

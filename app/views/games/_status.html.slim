@@ -1,0 +1,42 @@
+- last = game.last_move
+
+section.status
+  - if game.finished?
+    p
+      strong Game over:
+      |  #{game.result}
+  - else
+    p
+      span class="stone-icon stone--#{game.next_color}"
+      strong = game.next_color.capitalize
+      |  to play
+
+  p
+    | Move #{game.moves.size}
+    - if last
+      |  · last: #{last.color} #{last.coordinate}
+      - if last.by_computer?
+        |  (#{last.player_name})
+  p Captures: black #{board.captures[:black]}, white #{board.captures[:white]}
+  p Komi: #{game.komi}
+
+  - if game.playing?
+    .actions
+      = button_to "Pass", game_moves_path(game), params: { coordinate: "pass" },
+          class: "button", disabled: game.thinking?
+      - Game::COMPUTER_PLAYERS.each do |player|
+        = button_to "#{Move::PLAYER_NAMES[player]}'s move", game_computer_moves_path(game),
+            params: { player: player }, class: "button", disabled: game.thinking?
+
+  .activity
+    - if alert
+      p.alert = alert
+    - elsif game.thinking?
+      p.thinking #{game.thinking_player_name} is thinking…
+    - elsif game.move_error.present?
+      p.alert = game.move_error
+
+  - if last&.by_computer? && last.comment.present?
+    blockquote class="comment comment--#{last.player}"
+      strong #{last.player_name}:
+      |  #{last.comment}

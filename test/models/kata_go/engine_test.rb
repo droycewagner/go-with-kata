@@ -10,7 +10,7 @@ class KataGo::EngineTest < ActiveSupport::TestCase
   test "sends the game as a query and returns the final answer" do
     answer = with_fake_katago("best") { KataGo::Engine.new.analyze(@game, max_visits: 50) }
 
-    assert_equal({ "rules" => "japanese", "komi" => 7.0, "boardXSize" => 9, "boardYSize" => 9,
+    assert_equal({ "rules" => "japanese", "komi" => 6.5, "boardXSize" => 9, "boardYSize" => 9,
       "moves" => [ [ "B", "E5" ], [ "W", "pass" ] ], "maxVisits" => 50 },
       answer["query"].except("id", "includeOwnership"))
     assert_equal [ "C3", "E5" ], answer["moveInfos"].pluck("move")

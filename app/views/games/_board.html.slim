@@ -1,0 +1,24 @@
+- size = game.board_size
+- last = game.last_move&.coordinate
+
+.board style="--size: #{size}"
+  - board.rows.each_with_index do |row, i|
+    - y = size - 1 - i
+    span.label = y + 1
+
+    - row.each_with_index do |stone, x|
+      - coordinate = Go::Coordinate.to_s([ x, y ])
+      = button_to game_moves_path(game),
+          params: { coordinate: coordinate },
+          class: point_classes(x, y, size),
+          form_class: "point-form",
+          title: coordinate,
+          disabled: stone.present? || game.finished? || game.thinking? do
+        - if stone
+          span class=[ "stone", "stone--#{stone}", ("last-move" if coordinate == last) ]
+        - else
+          span class="stone stone--ghost stone--#{game.next_color}"
+
+  span
+  - size.times do |x|
+    span.label = Go::Coordinate::LETTERS[x]

@@ -46,7 +46,8 @@ Update this file and `CLAUDE.local.md` as part of the work, not afterwards:
 
 ## Stack and commands
 
-Rails 8.1 on Ruby 4, SQLite, Hotwire (Turbo + Stimulus), importmap, Propshaft,
+Rails 8.1 on Ruby 4, SQLite, Hotwire (Turbo + Stimulus), Slim views
+(`slim-rails`, so generators emit `.slim`), importmap, Propshaft,
 Solid Queue/Cable (dev uses the async adapters, so jobs run in the server
 process), Minitest.
 
@@ -65,6 +66,9 @@ process), Minitest.
   at the bottom, `pass`). KataGo uses the same notation.
 - **Games** store moves; positions are rebuilt by replaying them. `board_size`
   is a column; don't hardcode 9 outside defaults.
+- **Views are Slim**, the owner's preference. Mind inline whitespace: Slim
+  adds none between elements, so text after an inline tag needs `|` plus an
+  extra space (`|  to play`).
 - **Board UI**: a CSS grid with one `button_to` form per intersection. After a
   move the controller redirects back and Turbo morphs the page; computer moves
   arrive via `broadcasts_refreshes` on `Game`. No JavaScript of our own.
@@ -107,7 +111,10 @@ process), Minitest.
 - **KataGo via `katago analysis`** (one JSON query in, one answer out), not
   GTP: it's stateless like our Claude prompts. Japanese rules, because they
   use simple ko and forbid suicide like our engine, so KataGo's moves are
-  always legal for us.
+  always legal for us. Claude's prompt states the same rules.
+- **Komi defaults to 6.5**, the standard for Japanese (territory) scoring; a
+  half point rules out ties. Komi must be a multiple of 0.5 (KataGo rejects
+  anything else).
 - **A new KataGo process per request**: startup measured at ~0.8s, so a
   long-lived process (supervision, reloading) isn't worth it yet. Search is
   GPU-bound; 200 visits (~3s/move here) is already far beyond human strength

@@ -14,7 +14,7 @@ when "best"
   reply(isDuringSearch: true, moveInfos: [ { order: 0, move: "A1" } ])
   reply(
     query: query,
-    rootInfo: { winrate: 0.62, scoreLead: -1.26 },
+    rootInfo: { winrate: 0.62, scoreLead: Float(ENV.fetch("FAKE_KATAGO_LEAD", "-1.26")) },
     moveInfos: [
       { order: 1, move: "C3" },
       { order: 0, move: ENV.fetch("FAKE_KATAGO_MOVE", "E5") }

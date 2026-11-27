@@ -1,0 +1,16 @@
+- content_for :title, "Game ##{@game.id}"
+= turbo_stream_from @game
+
+main.game
+  section.game__board
+    = render "board", game: @game, board: @board
+
+  aside.game__panel
+    p = link_to "← All games", games_path
+    h1 Game ##{@game.id}
+
+    = render "status", game: @game, board: @board
+
+    section.chat
+      h2 Chat
+      p.muted Claude will be able to talk here soon.
