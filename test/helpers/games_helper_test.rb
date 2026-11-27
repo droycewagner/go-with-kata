@@ -11,4 +11,14 @@ class GamesHelperTest < ActionView::TestCase
     assert_equal "point star", point_classes(4, 4, 9)
     assert_equal "point star", point_classes(15, 3, 19)
   end
+
+  test "summarizes results in Go notation" do
+    score = ->(black, white) { { "black" => { "total" => black }, "white" => { "total" => white } } }
+
+    assert_equal({ text: "B+1.5", winner: "black" }, short_result(Game.new(status: :finished, score: score.(34.0, 32.5))))
+    assert_equal({ text: "W+8", winner: "white" }, short_result(Game.new(status: :finished, score: score.(20.0, 28.0))))
+    assert_equal({ text: "Draw", winner: nil }, short_result(Game.new(status: :finished, score: score.(30.0, 30.0))))
+    assert_equal "playing", short_result(Game.new)[:text]
+    assert_equal "unscored", short_result(Game.new(status: :finished))[:text]
+  end
 end

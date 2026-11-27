@@ -2,9 +2,13 @@
 - content_for :breadcrumb, "Game #{@game.id}"
 = turbo_stream_from @game
 
-main.game.container-fluid
+main.game.container
   section.game__board
     = render "board", game: @game, board: @board
+    - if @game.playing?
+      .board-actions
+        = button_to "Pass", game_moves_path(@game), params: { coordinate: "pass" },
+            class: "secondary outline", disabled: @game.thinking?
 
   aside.game__panel
     = render "status", game: @game, board: @board

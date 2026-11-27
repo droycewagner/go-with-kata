@@ -1,12 +1,15 @@
 require "test_helper"
 
 class GamesControllerTest < ActionDispatch::IntegrationTest
-  test "index lists games" do
-    game = Game.create!
+  test "index lists games, most recently played first" do
+    played_long_ago = Game.create!(last_played_at: 2.days.ago)
+    played_recently = Game.create!(last_played_at: 1.hour.ago)
+    never_played = Game.create!(created_at: 1.day.ago)
     get root_path
 
     assert_response :success
-    assert_select "a[href=?]", game_path(game)
+    assert_equal [ played_recently, never_played, played_long_ago ].map { |g| game_path(g) },
+      css_select(".games tbody a.row-link").map { |a| a["href"] }
   end
 
   test "create starts a new game and shows it" do
@@ -24,7 +27,7 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     assert_select ".board button.point", 81
     assert_select "button.point[title=A1]"
     assert_select "button.point[title=J9]"
-    assert_select ".status", /Black/
+    assert_select ".status .stone--black[title=?]", "Black to play"
   end
 
   test "occupied points are disabled and show a stone" do
@@ -40,7 +43,17 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     game.play!("E5", player: "katago", comment: "Black's win rate: 55%.")
     get game_path(game)
 
-    assert_select ".status p", /last: black E5 \(KataGo\)/
+    assert_select ".status p", /Move 1: E5 by KataGo/
+    assert_select ".status p .stone--black[title=?]", "Black"
     assert_select ".comment--katago", text: "KataGo: Black's win rate: 55%."
+  end
+
+  test "the banner offers a new game on every page" do
+    game = Game.create!
+
+    [ root_path, game_path(game) ].each do |path|
+      get path
+      assert_select "header.topbar form[action=?] button", games_path, text: "New game"
+    end
   end
 end

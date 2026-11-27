@@ -12,19 +12,27 @@ html
     = yield :head
     = turbo_refreshes_with method: :morph, scroll: :preserve
 
-    link rel="icon" href="/icon.png" type="image/png"
-    link rel="icon" href="/icon.svg" type="image/svg+xml"
-    link rel="apple-touch-icon" href="/icon.png"
+    / Served from app/assets/images so the URL changes whenever the icon does.
+    = favicon_link_tag "icon.png", type: "image/png"
+    = favicon_link_tag "icon.svg", type: "image/svg+xml"
+    = favicon_link_tag "icon.png", rel: "apple-touch-icon", type: "image/png"
 
     = stylesheet_link_tag "pico.min", "data-turbo-track": "reload"
     = stylesheet_link_tag :app, "data-turbo-track": "reload"
     = javascript_importmap_tags
 
   body
-    header.topbar.container-fluid
-      nav
+    header.topbar
+      nav.container
         ul
-          li = link_to "Go vs Claude", root_path, class: "brand"
+          li
+            = link_to root_path, class: "brand" do
+              span.brand__mark aria-hidden="true"
+                span.stone-icon.stone--black
+                span.stone-icon.stone--white
+              | Go vs Claude
           - if content_for?(:breadcrumb)
             li = yield :breadcrumb
+        ul
+          li = button_to "New game", games_path, class: "new-game"
     = yield

@@ -22,6 +22,22 @@ module GamesHelper
     game.score["territory"].flat_map { |owner, coordinates| coordinates.map { |c| [ c, owner ] } }.to_h
   end
 
+  def stone_icon(color, label: color.to_s.capitalize)
+    tag.span(class: "stone-icon stone--#{color}", role: "img", aria: { label: label }, title: label)
+  end
+
+  # Standard Go notation for the games list: "B+1.5", "W+8", "Draw".
+  def short_result(game)
+    score = game.score
+    return { text: game.playing? ? "playing" : game.scoring? ? "counting" : "unscored", winner: nil } unless score
+
+    margin = score["black"]["total"] - score["white"]["total"]
+    return { text: "Draw", winner: nil } if margin.zero?
+
+    winner = margin.positive? ? "black" : "white"
+    { text: "#{winner[0].upcase}+#{format_points(margin.abs)}", winner: winner }
+  end
+
   def format_points(number)
     number % 1 == 0 ? number.to_i.to_s : number.to_s
   end

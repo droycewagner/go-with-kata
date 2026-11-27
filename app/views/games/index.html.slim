@@ -1,22 +1,28 @@
 - content_for :title, "Go vs Claude"
 
 main.container
-  = button_to "New 9×9 game", games_path
-
   - if @games.any?
-    table.games
+    table.games.striped
       thead
         tr
           th Game
           th Size
           th Moves
           th Result
+          th Last played
           th Started
       tbody
         - @games.each do |game|
+          - result = short_result(game)
           tr
-            td = link_to "##{game.id}", game
+            td = link_to "##{game.id}", game, class: "row-link", title: game.result
             td #{game.board_size}×#{game.board_size}
             td = game.moves.size
-            td = game.result || (game.playing? ? "In progress" : "Counting the score…")
+            td
+              - if result[:winner]
+                => stone_icon(result[:winner])
+                = result[:text]
+              - else
+                span.muted = result[:text]
+            td = game.last_played_at ? l(game.last_played_at, format: :short) : "—"
             td = l(game.created_at, format: :short)

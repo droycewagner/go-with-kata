@@ -1,8 +1,12 @@
-/* Pico CSS (vendor/stylesheets) styles the page; this file adds the board
-   and layout. */
+/* Pico CSS (vendor/stylesheets) styles the page; this file tunes it and adds
+   the banner, games list, game panel, and board. Prefer Pico's variables to
+   hard-coded colors so light and dark mode both work; the banner and board
+   are deliberately the same in both. */
 
-/* A denser page than Pico's defaults, which also grow the font on wide
-   screens (to 131%); this overrides those breakpoints too. */
+/* ---- Page ---- */
+
+/* Denser than Pico's defaults, which also grow the font on wide screens (to
+   131%); this overrides those breakpoints too. */
 :root {
   --pico-font-size: 93.75%;
   --pico-line-height: 1.4;
@@ -10,23 +14,75 @@
   --pico-typography-spacing-vertical: 0.75rem;
   --pico-form-element-spacing-vertical: 0.4rem;
   --pico-form-element-spacing-horizontal: 0.75rem;
-  --wood: #dcb35c;
-  --line: #3b2a14;
 }
 
 .muted { color: var(--pico-muted-color); }
 .alert { color: var(--pico-del-color); }
 
-.topbar { border-bottom: 1px solid var(--pico-muted-border-color); margin-bottom: 0.75rem; }
-.topbar :where(a, li) { padding-block: 0.25rem; }
-.topbar .brand { font-weight: bold; }
+.stone-icon {
+  display: inline-block; width: 0.9em; height: 0.9em; border-radius: 50%;
+  vertical-align: -0.1em;
+  box-shadow: 0 0 0 1px rgb(128 128 128 / 0.45); /* visible on light and dark */
+}
 
+/* ---- Banner (solid walnut) ---- */
+
+.topbar {
+  margin-bottom: 0.75rem; padding-block: 0; /* Pico pads body > header */
+  background: #6f4a2a; color: #f3ead9;
+}
+.topbar nav { --pico-nav-element-spacing-vertical: 0.6rem; }
+.topbar li { color: rgb(243 234 217 / 0.75); }
+.topbar .brand { color: #fbf6ec; font-weight: bold; text-decoration: none; }
+.topbar .brand:hover { color: #fff; }
+.topbar .new-game { padding: 0.25rem 0.85rem; font-size: 0.9rem; font-weight: bold; }
+
+/* Two overlapping stones as the app's mark (also the favicon). */
+.brand__mark { display: inline-flex; vertical-align: -0.15em; margin-right: 0.45rem; }
+.brand__mark .stone-icon { width: 1.05em; height: 1.05em; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.25); }
+.brand__mark .stone--white { margin-left: -0.35em; }
+
+/* ---- Buttons ---- */
+
+/* button_to wraps each button in a form; Pico makes those buttons full width
+   with a bottom margin. */
 form.button_to { margin: 0; }
-form.button_to button { width: auto; }
+form.button_to button { width: auto; margin-bottom: 0; }
+
+:is(.actions, .board-actions) button { padding: 0.35rem 0.8rem; }
+
+/* Outline buttons fill in on hover (Pico only darkens the outline). */
+:is(.actions, .board-actions) button.outline:not(:disabled):is(:hover, :focus-visible) {
+  --pico-background-color: var(--pico-primary-background);
+  --pico-border-color: var(--pico-primary-background);
+  --pico-color: var(--pico-primary-inverse);
+}
+:is(.actions, .board-actions) button.secondary.outline:not(:disabled):is(:hover, :focus-visible) {
+  --pico-background-color: var(--pico-secondary-background);
+  --pico-border-color: var(--pico-secondary-background);
+  --pico-color: var(--pico-secondary-inverse);
+}
+
+/* ---- Games list ---- */
 
 .games td, .games th { white-space: nowrap; }
+.games thead th {
+  background: color-mix(in srgb, var(--pico-color) 8%, var(--pico-background-color));
+  border-bottom: 1px solid var(--pico-muted-border-color);
+}
 
-/* Game page: board beside the panel, stacked on narrow screens. */
+/* The whole row is the game's link: the link's ::after stretches over it. */
+.games tbody tr { position: relative; }
+.games .row-link { color: inherit; text-decoration: none; }
+.games .row-link::after { content: ""; position: absolute; inset: 0; }
+/* As specific as Pico's stripe rule, so hovering a striped row still shows. */
+.games.striped tbody tr:hover > td { background-color: color-mix(in srgb, var(--pico-primary) 8%, transparent); }
+.games tbody tr:has(.row-link:focus-visible) { outline: 2px solid var(--pico-primary); }
+.games .row-link:focus-visible { outline: none; }
+
+/* ---- Game page ---- */
+
+/* Board beside the panel, stacked on narrow screens. */
 .game {
   display: grid;
   grid-template-columns: max-content minmax(18rem, 30rem);
@@ -37,17 +93,18 @@ form.button_to button { width: auto; }
   .game { grid-template-columns: 1fr; }
 }
 
-.status__line { margin-bottom: 0.75rem; }
+/* The panel stacks its parts with one even gap instead of per-part margins. */
+.status { display: flex; flex-direction: column; align-items: flex-start; gap: 0.9rem; margin-bottom: 0.9rem; }
+.status > * { margin: 0; }
 
-.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem; }
-.actions form { margin: 0; }
-.actions button { margin: 0; padding: 0.35rem 0.8rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
-/* Reserves a line while playing so "thinking…" and alerts don't move things. */
-.activity--reserved { min-height: 2.25rem; }
-.activity p { margin: 0.25rem 0; }
+/* Reserves one line while playing so "thinking…" and alerts don't move things. */
+.activity--reserved { min-height: 1.5rem; }
+.activity p { margin: 0; }
+.activity:empty:not(.activity--reserved) { display: none; }
 
-.comment { margin: 0.5rem 0 1rem; }
+.comment { padding: 0.35rem 0.75rem; }
 
 .score { width: auto; font-size: 0.9rem; }
 .score :where(th, td) { padding: 0.2rem 0.6rem; }
@@ -59,27 +116,32 @@ form.button_to button { width: auto; }
 /* ---- Board ---- */
 
 .board {
-  /* Fits 56px cells when there's room; shrinks to the viewport otherwise. */
-  --cell: min(56px,
-    calc((100vw - 4.5rem) / (var(--size) + 1)),
-    calc((100svh - 7rem) / (var(--size) + 1)));
+  --wood: linear-gradient(160deg, #e8c47e, #ddb469); /* or a flat #e3bd72 */
+  --line: #3b2a14;
+  --label: 1.25rem;
+  /* 52px cells when there's room; shrinks to the viewport otherwise. */
+  --cell: min(52px,
+    calc((100vw - 5rem) / var(--size)),
+    calc((100svh - 8rem) / var(--size)));
   display: grid;
-  grid-template-columns: 1.5rem repeat(var(--size), var(--cell));
+  grid-template-columns: var(--label) repeat(var(--size), var(--cell)) var(--label);
+  padding: 0.25rem;
   background: var(--wood);
-  padding: 0.75rem 1rem 0.25rem 0.25rem;
   border-radius: var(--pico-border-radius);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
   width: max-content;
 }
 
 .label {
   display: grid; place-items: center;
-  font-size: 0.75rem; color: var(--line);
-  min-height: 1.5rem;
+  font-size: 0.7rem; color: var(--line); opacity: 0.8;
+  min-height: var(--label);
 }
 
-.point-form { display: contents; }
+.board-actions { margin-top: 0.75rem; }
 
-/* Undo Pico's button styling for the intersections. */
+/* Each intersection is a button (a one-button form); undo Pico's styling. */
+.point-form { display: contents; }
 .board .point {
   position: relative;
   width: var(--cell); height: var(--cell);
@@ -90,36 +152,43 @@ form.button_to button { width: auto; }
 .board .point:disabled { cursor: default; }
 .board .point:focus-visible { outline: 2px solid var(--pico-primary); outline-offset: -2px; }
 
-/* Grid lines: ::before is horizontal, ::after is vertical. */
+/* Grid lines: ::before is horizontal, ::after is vertical. The outermost
+   lines are heavier, as on a real board. */
 .point::before, .point::after {
   content: ""; position: absolute; background: var(--line);
 }
-.point::before { height: 1px; left: 0; right: 0; top: 50%; }
-.point::after { width: 1px; top: 0; bottom: 0; left: 50%; }
+.point::before { height: 1px; left: 0; right: 0; top: 50%; translate: 0 -50%; }
+.point::after { width: 1px; top: 0; bottom: 0; left: 50%; translate: -50% 0; }
 .point.edge-left::before { left: 50%; }
 .point.edge-right::before { right: 50%; }
 .point.edge-top::after { top: 50%; }
 .point.edge-bottom::after { bottom: 50%; }
+.point.edge-top::before, .point.edge-bottom::before { height: 2px; }
+.point.edge-left::after, .point.edge-right::after { width: 2px; }
 
 .board .point.star {
-  background: radial-gradient(circle, var(--line) 0 3px, transparent 4px);
+  background: radial-gradient(circle, var(--line) 0 2.5px, transparent 3.5px);
 }
 
 .stone {
-  position: absolute; inset: 4%;
+  position: absolute; inset: var(--stone-inset, 11%);
   border-radius: 50%; z-index: 1;
+  box-shadow: 1px 2px 3px rgb(0 0 0 / 0.35);
 }
-.stone--black { background: radial-gradient(circle at 35% 35%, #555, #000 60%); }
-.stone--white { background: radial-gradient(circle at 35% 35%, #fff, #ccc 80%); box-shadow: 0 0 0 1px #999; }
+.stone--black { background: radial-gradient(circle at 35% 30%, #666, #111 45%, #000); }
+.stone--white { background: radial-gradient(circle at 35% 30%, #fff, #f1f1ec 45%, #c9c9c2); }
 .stone--dead { opacity: 0.4; }
 
-.stone--ghost { opacity: 0; }
+.stone--ghost { opacity: 0; box-shadow: none; }
 .board .point:not(:disabled):hover .stone--ghost { opacity: 0.45; }
 
+/* Last move: a small ring in the opposite color. */
 .last-move::after {
-  content: ""; position: absolute; inset: 30%;
-  border-radius: 50%; border: 2px solid #d33;
+  content: ""; position: absolute; inset: 28%;
+  border-radius: 50%; border: 2px solid;
 }
+.stone--black.last-move::after { border-color: #f4f4f0; }
+.stone--white.last-move::after { border-color: #222; }
 
 .territory {
   position: absolute; inset: 41%; z-index: 2;
@@ -127,8 +196,3 @@ form.button_to button { width: auto; }
 }
 .territory--black { background: #111; }
 .territory--white { background: #fff; box-shadow: 0 0 0 1px #777; }
-
-.stone-icon {
-  display: inline-block; width: 0.9em; height: 0.9em; border-radius: 50%;
-  vertical-align: -0.1em; margin-right: 0.3em;
-}

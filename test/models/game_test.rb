@@ -140,4 +140,12 @@ class GameTest < ActiveSupport::TestCase
 
     assert_not @game.thinking?
   end
+
+  test "records when the game was last played" do
+    travel_to Time.zone.local(2026, 11, 27, 14, 0) do
+      @game.play!("E5")
+    end
+
+    assert_equal Time.zone.local(2026, 11, 27, 14, 0), @game.reload.last_played_at
+  end
 end

@@ -2,22 +2,29 @@
 
 section.status
   p.status__line
-    - if game.playing?
-      span class="stone-icon stone--#{game.next_color}"
-      strong = game.next_color.capitalize
-      |  to play
-    - else
+    - if game.finished? || game.scoring?
       strong Game over
       - if game.result
         | : #{game.result}
-    |  · Move #{game.moves.size}
-    - if last
-      |  · last: #{last.color} #{last.coordinate}
-      - if last.by_computer?
-        |  (#{last.player_name})
-    - unless game.score
       br
-      | Captures: black #{board.captures[:black]}, white #{board.captures[:white]} · Komi #{game.komi}
+    - if last
+      | Move #{last.number}:
+      =< stone_icon(last.color)
+      =< last.pass? ? "passes" : last.coordinate
+      - if last.by_computer?
+        |  by #{last.player_name}
+    - else
+      | No moves yet
+    - if game.playing?
+      br
+      | Next:
+      =< stone_icon(game.next_color, label: "#{game.next_color.capitalize} to play")
+      |  · Captures:
+      =< stone_icon(:black)
+      =<> board.captures[:black]
+      = stone_icon(:white)
+      =< board.captures[:white]
+      |  · Komi #{game.komi}
 
   - if (score = game.score)
     table.score
@@ -46,8 +53,6 @@ section.status
 
   - if game.playing?
     .actions
-      = button_to "Pass", game_moves_path(game), params: { coordinate: "pass" },
-          class: "secondary outline", disabled: game.thinking?
       - Game::COMPUTER_PLAYERS.each do |player|
         = button_to "#{Move::PLAYER_NAMES[player]}'s move", game_computer_moves_path(game),
             params: { player: player }, class: "outline", disabled: game.thinking?

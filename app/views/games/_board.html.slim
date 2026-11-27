@@ -1,9 +1,15 @@
 - size = game.board_size
+- letters = Go::Coordinate::LETTERS.first(size)
 - last = game.last_move&.coordinate
 - territory = territory_owners(game)
 - dead = Array(game.score&.dig("dead_stones"))
 
 .board style="--size: #{size}"
+  span
+  - letters.each do |letter|
+    span.label = letter
+  span
+
   - board.rows.each_with_index do |row, i|
     - y = size - 1 - i
     span.label = y + 1
@@ -23,6 +29,9 @@
         - if territory[coordinate]
           span class="territory territory--#{territory[coordinate]}"
 
+    span.label = y + 1
+
   span
-  - size.times do |x|
-    span.label = Go::Coordinate::LETTERS[x]
+  - letters.each do |letter|
+    span.label = letter
+  span

@@ -1,6 +1,6 @@
 class Game < ApplicationRecord
   BOARD_SIZES = [ 9, 13, 19 ].freeze
-  COMPUTER_PLAYERS = %w[claude katago].freeze
+  COMPUTER_PLAYERS = %w[katago claude].freeze
   SCORING_TIMEOUT = 1.minute
 
   has_many :moves, -> { order(:number) }, dependent: :destroy
@@ -13,6 +13,8 @@ class Game < ApplicationRecord
   validate :komi_is_a_multiple_of_a_half
 
   broadcasts_refreshes
+
+  scope :most_recently_played_first, -> { order(Arel.sql("COALESCE(last_played_at, created_at) DESC")) }
 
   def self.move_picker(player)
     case player.to_s
@@ -43,7 +45,7 @@ class Game < ApplicationRecord
     board.play(color, coordinate) # raises Go::IllegalMove
 
     move = transaction do
-      update!(move_error: nil) if move_error?
+      update!(last_played_at: Time.current, move_error: nil)
       moves.create!(number: moves.size + 1, color: color, coordinate: coordinate,
         player: player, comment: comment)
     end

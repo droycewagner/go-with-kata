@@ -86,6 +86,9 @@ process), Minitest.
 - **Board UI**: a CSS grid with one `button_to` form per intersection. After a
   move the controller redirects back and Turbo morphs the page; computer moves
   arrive via `broadcasts_refreshes` on `Game`. No JavaScript of our own.
+  The human's own moves live with the board (click a point; Pass sits under
+  the board, where move navigation will go too); the computer players'
+  buttons are in the side panel.
 - **Computer players**: `Game#request_move!(player)` → `ComputerMoveJob` →
   `Claude::MovePicker` or `KataGo::MovePicker`, which call `Game#play!`.
   `moves.player` records who played each move (`human`, `claude`, `katago`).

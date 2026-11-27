@@ -1,6 +1,6 @@
 class GamesController < ApplicationController
   def index
-    @games = Game.includes(:moves).order(created_at: :desc)
+    @games = Game.includes(:moves).most_recently_played_first
   end
 
   def create
