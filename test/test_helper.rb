@@ -8,7 +8,13 @@ module ActiveSupport
 
     # Point Claude::Cli or KataGo::Engine at test/support/fake_*.rb for the block.
     def with_fake_claude(mode, **settings, &block) = with_fake(:claude, mode, **settings, &block)
-    def with_fake_katago(mode, **settings, &block) = with_fake(:katago, mode, model: "fake.bin.gz", **settings, &block)
+    # Each block gets a fresh KataGo::Server, so the fake sees current ENV.
+    def with_fake_katago(mode, **settings, &block)
+      KataGo::Server.stop
+      with_fake(:katago, mode, model: "fake.bin.gz", **settings, &block)
+    ensure
+      KataGo::Server.stop
+    end
 
     private
 

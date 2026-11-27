@@ -39,9 +39,11 @@ Environment variables override the main ones:
 | `KATAGO_COMMAND` | `katago` | Path to KataGo |
 
 Limits on Claude: 90s per call, `--max-budget-usd 0.50` per call, 3 attempts
-per move, 300 calls per hour (counted in the `claude_calls` table). KataGo
-searches 200 visits per move with a 30s timeout; engine settings are in
-`config/katago/analysis.cfg` and logs go to `log/katago/`.
+per move, 300 calls per hour (counted in the `claude_calls` table).
+
+KataGo runs as one long-lived process (started on first use), searching 100
+visits per move and 400 when counting the score, with a 30s timeout; engine
+settings are in `config/katago/analysis.cfg` and logs go to `log/katago/`.
 
 ## Checking the rules and scoring
 

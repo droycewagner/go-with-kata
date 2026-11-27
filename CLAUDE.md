@@ -89,6 +89,13 @@ process), Minitest.
   random games; `GOSCORER=path/to/goscorer.py bin/rails crosscheck:scoring`
   compares `Go::TerritoryScoring` with the original Python. Run them after
   touching `app/models/go/`.
+- **KataGo runs as one long-lived process** (`KataGo::Server`), started on
+  first use and shared by all threads; `KataGo::Engine` builds queries and
+  sends them there. It restarts if KataGo dies, a query times out, or the
+  command changes, and stops on code reload and at exit. Writes use their own
+  lock so the reader thread can always drain KataGo's output (sharing one
+  lock deadlocked on large batches), and only the process that started
+  KataGo may stop it (a forked worker must not kill its parent's).
 - **External programs** run through `Subprocess.run` (`lib/subprocess.rb`):
   input on stdin, a timeout that kills the process group, never a shell.
 - **Tests** use `test/support/fake_claude.rb` and `fake_katago.rb` in place of
@@ -129,10 +136,13 @@ process), Minitest.
 - **Komi defaults to 6.5**, the standard for Japanese (territory) scoring; a
   half point rules out ties. Komi must be a multiple of 0.5 (KataGo rejects
   anything else).
-- **A new KataGo process per request**: startup measured at ~0.8s, so a
-  long-lived process (supervision, reloading) isn't worth it yet. Search is
-  GPU-bound; 200 visits (~3s/move here) is already far beyond human strength
-  on 9×9.
+- **A long-lived KataGo process and 100 visits per move**: a new process
+  per query cost ~0.9s (startup plus GPU warm-up) on top of the search, so
+  moves took ~2.5s. Keeping KataGo running and searching 100 visits (still far
+  beyond human strength on 9×9) brings moves to ~0.4–1s; the first move after
+  boot or a code reload pays the ~0.9s once. Scoring uses 400 visits, since
+  it happens once and its accuracy matters more. Search is GPU-bound, so more
+  threads don't help.
 - **Scoring counts the position ourselves** instead of using KataGo's
   `scoreLead`, so the breakdown and the board markings agree with the result.
   KataGo only decides life and death: a stone is dead when ownership is at

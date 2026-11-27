@@ -4,6 +4,7 @@
 require "json"
 
 mode = ARGV.shift
+$stdout.sync = true
 
 def reply(query, fields)
   puts JSON.generate({ id: query["id"], isDuringSearch: false }.merge(fields))
@@ -22,6 +23,7 @@ $stdin.each_line do |line|
     reply(query, isDuringSearch: true, moveInfos: [ { order: 0, move: "A1" } ])
     reply(query,
       query: query,
+      pid: Process.pid,
       rootInfo: { winrate: 0.62, scoreLead: Float(ENV.fetch("FAKE_KATAGO_LEAD", "-1.26")) },
       moveInfos: [
         { order: 1, move: "C3" },

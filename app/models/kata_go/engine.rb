@@ -1,6 +1,6 @@
 module KataGo
-  # Runs queries through `katago analysis`, KataGo's JSON interface (see its
-  # docs/Analysis_Engine.md).
+  # Builds queries for `katago analysis`, KataGo's JSON interface (see its
+  # docs/Analysis_Engine.md), and sends them to the shared KataGo::Server.
   class Engine
     def initialize(config = Rails.configuration.x.katago)
       @config = config
@@ -28,18 +28,12 @@ module KataGo
       answer
     end
 
-    # Runs several queries in one KataGo process and returns the final answer
-    # to each, in order. Answers that are errors are returned, not raised.
+    # Returns KataGo's final answer to each query, in order. Answers that are
+    # errors are returned, not raised.
     def answers(queries, timeout: @config.timeout!)
-      queries = queries.each_with_index.map { |query, i| query.merge(id: i.to_s) }
-      output = run(queries.map(&:to_json).join("\n") + "\n", timeout)
-      by_id = output.stdout.lines.filter_map { |line| parse_json(line) }
-        .reject { |answer| answer["isDuringSearch"] }
-        .index_by { |answer| answer["id"] }
-
-      queries.map do |query|
-        by_id[query[:id]] or raise Failed, output.stderr.lines.last&.strip.presence || "KataGo gave no answer"
-      end
+      Server.ask(arguments, queries, timeout: timeout, chdir: Rails.root.join("tmp/katago").tap(&:mkpath))
+    rescue Errno::ENOENT
+      raise Failed, "couldn't run #{Array(@config.command!).first.inspect}; is KataGo installed?"
     end
 
     private
@@ -49,21 +43,6 @@ module KataGo
       log_dir = Rails.root.join("log/katago").tap(&:mkpath)
       [ *Array(@config.command!), "analysis", "-model", model, "-config", @config.config!,
         "-override-config", "logDir=#{log_dir}" ]
-    end
-
-    def run(input, timeout)
-      dir = Rails.root.join("tmp/katago").tap(&:mkpath)
-      Subprocess.run(arguments, input: input, timeout: timeout, chdir: dir)
-    rescue Subprocess::Timeout
-      raise Failed, "KataGo didn't answer within #{timeout.inspect}"
-    rescue Errno::ENOENT
-      raise Failed, "couldn't run #{Array(@config.command!).first.inspect}; is KataGo installed?"
-    end
-
-    def parse_json(line)
-      JSON.parse(line)
-    rescue JSON::ParserError
-      nil
     end
   end
 end

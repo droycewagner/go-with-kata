@@ -134,4 +134,10 @@ class GameTest < ActiveSupport::TestCase
 
     assert_raises(Go::IllegalMove, match: /just played/) { @game.play!("E5") }
   end
+
+  test "an unrecognized thinking player doesn't count as thinking" do
+    @game.update_columns(thinking_since: Time.current, thinking_player: "gnugo")
+
+    assert_not @game.thinking?
+  end
 end

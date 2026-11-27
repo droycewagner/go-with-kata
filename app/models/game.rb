@@ -57,7 +57,8 @@ class Game < ApplicationRecord
   end
 
   def thinking?
-    thinking_since.present? && thinking_since > Game.move_picker(thinking_player).max_duration.ago
+    thinking_since.present? && thinking_player.in?(COMPUTER_PLAYERS) &&
+      thinking_since > Game.move_picker(thinking_player).max_duration.ago
   end
 
   def thinking_player_name

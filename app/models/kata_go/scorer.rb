@@ -13,7 +13,8 @@ module KataGo
 
     def score!
       board = @game.board
-      ownership = ownership_by_point(@engine.analyze(@game, include_ownership: true).fetch("ownership"))
+      answer = @engine.analyze(@game, max_visits: Rails.configuration.x.katago.scoring_visits!, include_ownership: true)
+      ownership = ownership_by_point(answer.fetch("ownership"))
       score = Go::Score.new(board, dead_stones: dead_stones(board, ownership), komi: @game.komi)
       @game.update!(status: :finished, result: score.result, score: score.to_h)
     end

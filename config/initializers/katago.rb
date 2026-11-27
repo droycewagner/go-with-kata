@@ -2,6 +2,12 @@ Rails.application.configure do
   config.x.katago.command = ENV.fetch("KATAGO_COMMAND", "katago")
   config.x.katago.model = ENV.fetch("KATAGO_MODEL") { Dir.glob("/opt/homebrew/share/katago/kata1-*.bin.gz").max }
   config.x.katago.config = Rails.root.join("config/katago/analysis.cfg").to_s
-  config.x.katago.max_visits = 200
+  config.x.katago.max_visits = 100      # per move: ~1s, still far beyond human strength on 9x9
+  config.x.katago.scoring_visits = 400  # once per game, where accuracy matters more
   config.x.katago.timeout = 30.seconds
 end
+
+# KataGo::Server keeps a KataGo process running; stop it when the app exits
+# or reloads code, so no orphaned process is left behind.
+Rails.application.reloader.before_class_unload { KataGo::Server.stop }
+at_exit { KataGo::Server.stop if defined?(KataGo::Server) }

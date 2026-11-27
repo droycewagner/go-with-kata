@@ -15,6 +15,7 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
    final board shows territory and dead stones.
 5. Verification: crosschecks against GNU Go (legal moves) and the original
    goscorer (scoring); Sabaki's rule test cases.
+6. Faster KataGo: one long-lived process and 100 visits per move (~0.4–1s).
 
 ## Next
 
@@ -32,6 +33,9 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
 
 ## Later (unordered)
 
+- (Should do) Start KataGo in the background when the Rails server boots,
+  so the first KataGo move doesn't pay the ~0.9s startup (it then runs
+  whenever the server does)
 - Move navigation buttons (|< < > >|): during play they take moves back
   (undo, as a learning aid); after the game they only replay. Needs some
   rework: today the game is just its move list, and an undo would mean
@@ -44,8 +48,5 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
 - SGF export/import; including past games in Claude's context
 - Undo, resign, handicap and komi options; 13×13 and 19×19 in the UI
 - Streaming chat replies (`claude -p --output-format stream-json`)
-- Sub-second KataGo moves: a long-lived process saves ~0.9s per query, and
-  ~100 visits (still far beyond human on 9×9) brings a move to ~1s (timings in
-  CLAUDE.local.md); keep more visits for scoring
 - Switching Claude to an API key (`anthropic` gem) if the app is ever deployed
 - Nicer board (SVG, or a JS board like WGo.js/Shudan via Stimulus)
