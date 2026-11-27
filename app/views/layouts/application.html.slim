@@ -1,10 +1,10 @@
 doctype html
 html
   head
-    title = content_for(:title) || "Go vs Claude"
+    title = content_for(:title) || "Go with Claude"
     meta name="viewport" content="width=device-width,initial-scale=1"
     meta name="apple-mobile-web-app-capable" content="yes"
-    meta name="application-name" content="Go vs Claude"
+    meta name="application-name" content="Go with Claude"
     meta name="mobile-web-app-capable" content="yes"
     = csrf_meta_tags
     = csp_meta_tag
@@ -30,7 +30,7 @@ html
               span.brand__mark aria-hidden="true"
                 span.stone-icon.stone--black
                 span.stone-icon.stone--white
-              | Go vs Claude
+              | Go with Claude
           - if content_for?(:breadcrumb)
             li = yield :breadcrumb
         ul

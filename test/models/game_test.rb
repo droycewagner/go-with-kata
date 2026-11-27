@@ -148,4 +148,31 @@ class GameTest < ActiveSupport::TestCase
 
     assert_equal Time.zone.local(2026, 11, 27, 14, 0), @game.reload.last_played_at
   end
+
+  test "asking Claude locks the game and queues the advice job" do
+    assert_enqueued_with(job: ClaudeAdviceJob, args: [ @game ]) { @game.request_advice! }
+
+    assert @game.thinking?
+    assert_equal "Claude", @game.thinking_player_name
+    assert_raises(Go::IllegalMove, match: /Claude is already thinking/) { @game.request_move!("katago") }
+  end
+
+  test "Claude can't be asked in a finished game or past the rate limit" do
+    with_fake_claude("move", max_calls_per_hour: 0) do
+      assert_raises(Claude::RateLimited) { @game.request_advice! }
+    end
+
+    @game.update!(status: :finished)
+    assert_raises(Go::IllegalMove, match: /over/) { @game.request_advice! }
+  end
+
+  test "the chat interleaves move comments and Claude's answers in game order" do
+    @game.play!("E5", player: "katago", comment: "Even game.")
+    @game.play!("C3", player: "katago", comment: "Still even.")
+    # Created last, but about the position after move 1.
+    @game.messages.create!(role: "claude", body: "Approach.", move_number: 1)
+
+    entries = @game.reload.chat_entries
+    assert_equal [ "Even game.", "Approach.", "Still even." ], entries.map { |e| e.try(:comment) || e.body }
+  end
 end

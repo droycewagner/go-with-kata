@@ -21,7 +21,7 @@
 
 .stone-icon {
   display: inline-block; width: 0.9em; height: 0.9em; border-radius: 50%;
-  vertical-align: -0.1em;
+  vertical-align: -0.1em; margin-inline: 0.15em; /* a little air beside the spaces */
   box-shadow: 0 0 0 1px rgb(128 128 128 / 0.45); /* visible on light and dark */
 }
 
@@ -39,7 +39,7 @@
 
 /* Two overlapping stones as the app's mark (also the favicon). */
 .brand__mark { display: inline-flex; vertical-align: -0.15em; margin-right: 0.45rem; }
-.brand__mark .stone-icon { width: 1.05em; height: 1.05em; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.25); }
+.brand__mark .stone-icon { width: 1.05em; height: 1.05em; margin: 0; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.25); }
 .brand__mark .stone--white { margin-left: -0.35em; }
 
 /* ---- Buttons ---- */
@@ -82,15 +82,20 @@ form.button_to button { width: auto; margin-bottom: 0; }
 
 /* ---- Game page ---- */
 
-/* Board beside the panel, stacked on narrow screens. */
+/* Board beside the panel, stacked on narrow screens. The panel is exactly as
+   tall as the board column (contain: size keeps the chat's content from
+   growing it); the chat fills what's left and scrolls. */
 .game {
   display: grid;
   grid-template-columns: max-content minmax(18rem, 30rem);
   gap: 1.5rem;
-  align-items: start;
 }
+.game__board { align-self: start; }
+.game__panel { display: flex; flex-direction: column; contain: size; }
 @media (max-width: 52rem) {
   .game { grid-template-columns: 1fr; }
+  .game__panel { contain: none; }
+  .chat__log { max-height: 60vh; }
 }
 
 /* The panel stacks its parts with one even gap instead of per-part margins. */
@@ -114,14 +119,12 @@ p.thinking[aria-busy="true"]::before { margin-right: 0.5em; }
 .activity p { margin: 0; }
 .activity:empty { display: none; }
 
-.comment { padding: 0.35rem 0.75rem; }
-
 .score { width: auto; font-size: 0.9rem; }
 .score :where(th, td) { padding: 0.2rem 0.6rem; }
 .score td + td, .score th + th { text-align: right; }
 .score__total td { font-weight: bold; }
 
-.chat header { font-weight: bold; }
+
 
 /* ---- Board ---- */
 
@@ -129,9 +132,9 @@ p.thinking[aria-busy="true"]::before { margin-right: 0.5em; }
   --wood: linear-gradient(160deg, #e8c47e, #ddb469); /* or a flat #e3bd72 */
   --line: #3b2a14;
   --label: 1.25rem;
-  /* 52px cells when there's room; shrinks to the viewport otherwise. */
-  --cell: min(52px,
-    calc((100vw - 5rem) / var(--size)),
+  /* 60px cells when there's room; shrinks to the viewport otherwise. */
+  --cell: min(60px,
+    calc((100vw - 7rem) / var(--size)),
     calc((100svh - 8rem) / var(--size)));
   display: grid;
   grid-template-columns: var(--label) repeat(var(--size), var(--cell)) var(--label);
@@ -206,3 +209,15 @@ p.thinking[aria-busy="true"]::before { margin-right: 0.5em; }
 }
 .territory--black { background: #111; }
 .territory--white { background: #fff; box-shadow: 0 0 0 1px #777; }
+
+/* ---- Chat ---- */
+
+.chat { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-bottom: 0; }
+.chat header { font-weight: bold; }
+.chat__log {
+  flex: 1; min-height: 0; overflow-y: auto;
+  display: flex; flex-direction: column-reverse; gap: 0.75rem;
+}
+.message__meta { font-size: 0.85rem; margin-bottom: 0.15rem; }
+.message__body p { margin: 0 0 0.4rem; }
+.message__body p:last-child { margin-bottom: 0; }

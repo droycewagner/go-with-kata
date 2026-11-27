@@ -19,13 +19,14 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
 7. Claude sees KataGo's top candidates in its move prompt (as context only).
 8. UI pass with Pico CSS: slim top bar, one-line status, games table,
    board that fits narrow screens, chat-shaped right column.
+9. "Ask Claude" replaces "Claude's move": Claude's read on the position,
+   posted to the chat (`Message`); the app is now "Go with Claude".
 
 ## Next
 
-1. **Chat panel.** `Message` (game, role, body); a form in the side panel;
-   a job that answers through `Claude::Cli` (same call log and limit) with the
-   current position and move list in the prompt. Computer move comments
-   appear in the chat.
+1. **Chat panel.** Messages exist (Claude's answers to "Ask Claude"); next is
+   a form for the player's own messages, a session per game so Claude keeps
+   the conversation, and computer move comments in the chat.
 2. **Automatic opponent.** A per-game setting for which color Claude or
    KataGo plays; after a human move, request the computer's move
    automatically. No computer-vs-computer autoplay.

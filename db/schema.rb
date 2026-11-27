@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_27_200051) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_27_203256) do
   create_table "claude_calls", force: :cascade do |t|
     t.integer "game_id"
     t.string "purpose", null: false
@@ -38,6 +38,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_200051) do
     t.datetime "last_played_at"
   end
 
+  create_table "messages", force: :cascade do |t|
+    t.integer "game_id", null: false
+    t.string "role", null: false
+    t.text "body", null: false
+    t.integer "move_number", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["game_id"], name: "index_messages_on_game_id"
+  end
+
   create_table "moves", force: :cascade do |t|
     t.integer "game_id", null: false
     t.integer "number", null: false
@@ -52,5 +62,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_200051) do
   end
 
   add_foreign_key "claude_calls", "games"
+  add_foreign_key "messages", "games"
   add_foreign_key "moves", "games"
 end

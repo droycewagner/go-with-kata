@@ -22,6 +22,11 @@ module GamesHelper
     game.score["territory"].flat_map { |owner, coordinates| coordinates.map { |c| [ c, owner ] } }.to_h
   end
 
+  # The color that played move `number` (black plays the odd moves).
+  def move_color(number)
+    number.odd? ? :black : :white
+  end
+
   def stone_icon(color, label: color.to_s.capitalize)
     tag.span(class: "stone-icon stone--#{color}", role: "img", aria: { label: label }, title: label)
   end

@@ -4,6 +4,7 @@ class Game < ApplicationRecord
   SCORING_TIMEOUT = 1.minute
 
   has_many :moves, -> { order(:number) }, dependent: :destroy
+  has_many :messages, -> { order(:id) }, dependent: :destroy
   has_many :claude_calls, dependent: :nullify
 
   enum :status, { playing: "playing", scoring: "scoring", finished: "finished" }, default: :playing
@@ -34,6 +35,15 @@ class Game < ApplicationRecord
 
   def last_move
     moves.last
+  end
+
+  # Computer players' move comments and Claude's answers in game order: a
+  # move's comment comes before answers given after that move.
+  def chat_entries
+    commented = moves.select { |move| move.comment.present? }
+    (commented + messages.to_a).sort_by do |entry|
+      entry.is_a?(Move) ? [ entry.number, 0, entry.created_at ] : [ entry.move_number, 1, entry.created_at ]
+    end
   end
 
   def play!(coordinate, player: "human", comment: nil)
@@ -73,14 +83,19 @@ class Game < ApplicationRecord
     raise Go::IllegalMove, "#{thinking_player_name} is already thinking" if thinking?
     ClaudeCall.check_rate_limit! if player == "claude"
 
-    # Only succeeds if nobody else claimed the turn since we loaded this game,
-    # so two quick clicks can't both start one.
-    claimed = Game.where(id: id, thinking_since: thinking_since)
-      .update_all(thinking_since: Time.current, thinking_player: player, move_error: nil, updated_at: Time.current)
-    raise Go::IllegalMove, "another player is already thinking" if claimed.zero?
-
-    reload
+    claim_turn!(player)
     ComputerMoveJob.perform_later(self, player)
+  end
+
+  # "Ask Claude": Claude's read on the position, posted to the chat. Holds
+  # the turn lock so the position can't change under the answer.
+  def request_advice!
+    raise Go::IllegalMove, "the game is over" unless playing?
+    raise Go::IllegalMove, "#{thinking_player_name} is already thinking" if thinking?
+    ClaudeCall.check_rate_limit!
+
+    claim_turn!("claude")
+    ClaudeAdviceJob.perform_later(self)
   end
 
   # For games that ended without a score: scoring failed, got stuck, or
@@ -107,12 +122,22 @@ class Game < ApplicationRecord
     update!(status: :finished, result: "Both players passed", move_error: message)
   end
 
-  def finish_turn!(error: nil)
-    message = "#{thinking_player_name} couldn't move: #{error}" if error
+  def finish_turn!(error: nil, action: "move")
+    message = "#{thinking_player_name} couldn't #{action}: #{error}" if error
     update!(thinking_since: nil, thinking_player: nil, move_error: message)
   end
 
   private
+
+  # Only succeeds if nobody else claimed the turn since we loaded this game,
+  # so two quick clicks can't both start one.
+  def claim_turn!(player)
+    claimed = Game.where(id: id, thinking_since: thinking_since)
+      .update_all(thinking_since: Time.current, thinking_player: player, move_error: nil, updated_at: Time.current)
+    raise Go::IllegalMove, "another player is already thinking" if claimed.zero?
+
+    reload
+  end
 
   def normalize(coordinate)
     return "pass" if coordinate.to_s.strip.casecmp?("pass")

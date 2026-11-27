@@ -1,4 +1,4 @@
-- content_for :title, "Game #{@game.id} · Go vs Claude"
+- content_for :title, "Game #{@game.id} · Go with Claude"
 - content_for :breadcrumb, "Game #{@game.id}"
 = turbo_stream_from @game
 
@@ -12,7 +12,4 @@ main.game.container
 
   aside.game__panel
     = render "status", game: @game, board: @board
-
-    article.chat
-      header Chat
-      p.muted Claude will be able to talk here soon.
+    = render "chat", game: @game

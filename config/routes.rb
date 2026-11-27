@@ -4,6 +4,7 @@ Rails.application.routes.draw do
   resources :games, only: %i[index create show] do
     resources :moves, only: :create
     resources :computer_moves, only: :create
+    resource :advice, only: :create, controller: "advice"
     resource :score, only: :create
   end
 

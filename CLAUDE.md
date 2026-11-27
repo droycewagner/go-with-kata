@@ -43,9 +43,10 @@ Update this file and `CLAUDE.local.md` as part of the work, not afterwards:
 
 ## Status
 
-- Done: rules engine, playable board, Claude and KataGo can each play the next
-  move for either color on request ("Claude's move" / "KataGo's move"),
-  scoring with KataGo's ownership map when both players pass.
+- Done: rules engine, playable board, "KataGo's move" (plays for whichever
+  color is up), "Ask Claude" (Claude's read on the position, posted to the
+  chat), scoring with KataGo's ownership map when both players pass. The app
+  is called "Go with Claude".
 - Claude's move prompt includes KataGo's analysis (see Decisions).
 - Next, in order: the chat panel; a per-game setting for which color a
   computer player plays automatically.
@@ -89,9 +90,22 @@ process), Minitest.
   The human's own moves live with the board (click a point; Pass sits under
   the board, where move navigation will go too); the computer players'
   buttons are in the side panel.
+- **Chat** (`games/_chat`): `Game#chat_entries` merges computer move
+  comments and `Message`s in game order. The log scrolls with no JavaScript:
+  it's `flex-direction: column-reverse` with the newest entry first in the
+  markup, so browsers start it scrolled to the bottom. The side panel is
+  exactly as tall as the board column (`contain: size` keeps the chat from
+  growing the page); on narrow screens the chat gets a max height instead.
 - **Computer players**: `Game#request_move!(player)` → `ComputerMoveJob` →
   `Claude::MovePicker` or `KataGo::MovePicker`, which call `Game#play!`.
   `moves.player` records who played each move (`human`, `claude`, `katago`).
+  The UI only offers KataGo's move; Claude's move is still supported in code.
+- **Ask Claude**: `Game#request_advice!` → `ClaudeAdviceJob` →
+  `Claude::Advisor`, which posts a `Message` (role `claude`, with the move
+  number it refers to). It holds the same turn lock as a computer move so
+  the position can't change under the answer. `Claude::Position` builds the
+  position description (board, moves, KataGo's candidates) shared by every
+  Claude prompt.
 - **Scoring**: two passes in a row set the game to `scoring` and queue
   `ScoreGameJob` → `KataGo::Scorer`. KataGo's ownership map decides which
   stones are dead; `Go::Score` counts under Japanese rules using

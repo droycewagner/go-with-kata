@@ -1,11 +1,12 @@
 # go-server
 
-Play Go in the browser against computer opponents: Claude (through the Claude
-Code CLI) and KataGo. A personal Rails 8 app that runs locally.
+Go with Claude: play Go in the browser with KataGo as a strong opponent and
+Claude (through the Claude Code CLI) to talk the position through. A personal
+Rails 8 app that runs locally.
 
-Either computer player can play the next move for whichever color is up, via
-the "Claude's move" and "KataGo's move" buttons. Claude explains its moves;
-KataGo reports its evaluation. When both players pass, KataGo's ownership
+"KataGo's move" plays KataGo's choice for whichever color is up, with its
+evaluation. "Ask Claude" posts Claude's read on the position to the game's
+chat, using KataGo's analysis as context; it doesn't play. When both players pass, KataGo's ownership
 estimate is used to count the game under Japanese rules, and the final board
 shows territory and dead stones.
 

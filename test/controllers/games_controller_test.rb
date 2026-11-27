@@ -28,6 +28,8 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     assert_select "button.point[title=A1]"
     assert_select "button.point[title=J9]"
     assert_select ".status .stone--black[title=?]", "Black to play"
+    assert_select ".actions button", 2
+    assert_select ".actions button", text: "Ask Claude"
   end
 
   test "occupied points are disabled and show a stone" do
@@ -45,7 +47,8 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
 
     assert_select ".status p", /Move 1: E5 by KataGo/
     assert_select ".status p .stone--black[title=?]", "Black"
-    assert_select ".comment--katago", text: "KataGo: Black's win rate: 55%."
+    assert_select ".chat .message--katago .message__meta", /KataGo · move 1\s+E5/
+    assert_select ".chat .message--katago .message__body", text: "Black's win rate: 55%."
   end
 
   test "the banner offers a new game on every page" do

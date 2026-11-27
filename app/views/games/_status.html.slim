@@ -53,9 +53,9 @@ section.status
 
   - if game.playing?
     .actions
-      - Game::COMPUTER_PLAYERS.each do |player|
-        = button_to "#{Move::PLAYER_NAMES[player]}'s move", game_computer_moves_path(game),
-            params: { player: player }, class: "outline", disabled: game.thinking?
+      = button_to "KataGo's move", game_computer_moves_path(game), params: { player: "katago" },
+          class: "outline", disabled: game.thinking?
+      = button_to "Ask Claude", game_advice_path(game), class: "outline", disabled: game.thinking?
       - if game.thinking?
         - label = "#{game.thinking_player_name} is thinking…"
         span.thinking role="status" aria-busy="true" aria-label=label title=label
@@ -70,8 +70,3 @@ section.status
       p.thinking aria-busy="true" KataGo is counting the score…
     - elsif game.move_error.present?
       p.alert = game.move_error
-
-  - if game.playing? && last&.by_computer? && last.comment.present?
-    blockquote class="comment comment--#{last.player}"
-      strong #{last.player_name}:
-      |  #{last.comment}
