@@ -1,6 +1,9 @@
 require "active_support/core_ext/integer/time"
 
 Rails.application.configure do
+  # Phones on this Wi-Fi reach the app as http://kata-go.local (bin/phone).
+  config.hosts << "kata-go.local"
+
   # Settings specified here will take precedence over those in config/application.rb.
 
   # Make code changes take effect immediately without server restart.

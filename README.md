@@ -34,6 +34,7 @@ Neither is needed to run the tests.
 
     bin/setup     # install gems, prepare the database
     bin/dev       # http://localhost:3000
+    bin/phone     # http://kata-go.local for phones on the same Wi-Fi (macOS)
     bin/rails test
 
 ## Configuration

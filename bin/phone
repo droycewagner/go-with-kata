@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Serves the app to phones and other devices on this Wi-Fi at
+# http://kata-go.local: publishes that name over Bonjour (mDNS) while the
+# server runs, and serves on port 80 so the address needs no port.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+name=kata-go.local
+ip=$(ipconfig getifaddr en0) || { echo "No Wi-Fi address on en0; is Wi-Fi on?" >&2; exit 1; }
+
+dns-sd -P "Go with Kata" _http._tcp local 80 "$name" "$ip" > /dev/null &
+trap 'kill $! 2> /dev/null' EXIT
+
+echo "Serving http://$name (and http://$ip) to this Wi-Fi. Ctrl-C to stop."
+bin/rails server -b 0.0.0.0 -p 80 "$@"

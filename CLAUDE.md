@@ -67,6 +67,11 @@ Rails 8.1 on Ruby 4, SQLite, Hotwire (Turbo + Stimulus), Slim views
 Solid Queue/Cable (dev uses the async adapters, so jobs run in the server
 process), Minitest.
 
+- `bin/phone` serves the app to devices on the same Wi-Fi at
+  http://kata-go.local: it publishes that name over Bonjour with macOS's
+  `dns-sd` while the server runs, on port 80 (macOS lets ordinary programs
+  use it). `.localhost` names can't work for this: they always mean the
+  device itself. The name is in `config.hosts` for development.
 - `bin/setup`, `bin/dev` (http://localhost:3000), `bin/rails test`,
   `bin/rubocop`, `bin/brakeman`
 - The owner runs the dev server in their own terminal. To try the app, start
@@ -366,11 +371,13 @@ process), Minitest.
 - **The human SL model lives in `storage/katago/`** (gitignored), not next
   to the Homebrew models: `/opt/homebrew/share/katago` is a symlink into the
   versioned package, so files added there vanish on `brew upgrade`.
-- **Browser minimums** (`allow_browser`): the first versions with HTML's
-  command attributes (Chrome 135, Firefox 144, Safari 26.2), which open the
-  New game dialog; older browsers get Rails's unsupported-browser page
-  rather than a button that does nothing. CSS anchor positioning (the
-  players' menu) and `closedby` degrade acceptably where missing.
+- **Browser minimums** are Rails's `allow_browser :modern` (Safari 17.2+).
+  Stricter minimums for the New game dialog's command attributes (Chrome
+  135, Firefox 144, Safari 26.2) turned away Firefox on a current iPhone:
+  iOS browsers run WebKit but identify as themselves. In browsers without
+  command attributes (Safari 17–26.1), the New game button does nothing; a
+  small JavaScript fallback would cover them if needed. Anchor positioning
+  (the players' menu) and `closedby` degrade acceptably.
 - **A bad `KATAGO_HUMAN_MODEL` turns off only the human-like players**:
   KataGo won't start at all with a missing `-human-model` file, so the
   initializer uses the path only if the file exists, and warns otherwise.

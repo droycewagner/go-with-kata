@@ -263,9 +263,12 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     assert_select "#new-game #new-game-komi-hint"
   end
 
-  test "browsers without the command attributes the app relies on get the unsupported page" do
-    get root_path, headers: { "User-Agent" => "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15" }
+  test "old browsers get the unsupported page; Firefox on a recent iPhone doesn't" do
+    get root_path, headers: { "User-Agent" => "Mozilla/5.0 (Macintosh; Intel Mac OS X 13_4) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.5 Safari/605.1.15" }
     assert_response :not_acceptable
+
+    get root_path, headers: { "User-Agent" => "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/146.0 Mobile/15E148 Safari/605.1.15" }
+    assert_response :success
 
     get root_path, headers: { "User-Agent" => "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36" }
     assert_response :success
