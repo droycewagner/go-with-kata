@@ -16,18 +16,15 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
 5. Verification: crosschecks against GNU Go (legal moves) and the original
    goscorer (scoring); Sabaki's rule test cases.
 6. Faster KataGo: one long-lived process and 100 visits per move (~0.4–1s).
+7. Claude sees KataGo's top candidates in its move prompt (as context only).
 
 ## Next
 
-1. **Claude with KataGo's analysis.** Add KataGo's top candidates (win rate,
-   score lead, principal variation) to Claude's prompt so it plays and
-   explains stronger moves. Open question: does Claude choose among KataGo's
-   candidates, or play its own move with KataGo as a reference?
-2. **Chat panel.** `Message` (game, role, body); a form in the side panel;
+1. **Chat panel.** `Message` (game, role, body); a form in the side panel;
    a job that answers through `Claude::Cli` (same call log and limit) with the
    current position and move list in the prompt. Computer move comments
    appear in the chat.
-3. **Automatic opponent.** A per-game setting for which color Claude or
+2. **Automatic opponent.** A per-game setting for which color Claude or
    KataGo plays; after a human move, request the computer's move
    automatically. No computer-vs-computer autoplay.
 

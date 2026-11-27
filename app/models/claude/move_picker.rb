@@ -1,9 +1,11 @@
 module Claude
-  # Asks Claude for the next move and plays it. An illegal suggestion is sent
-  # back with the reason, up to MAX_ATTEMPTS times in all.
+  # Asks Claude for the next move and plays it. The prompt includes KataGo's
+  # analysis of the position as context. An illegal suggestion is sent back
+  # with the reason, up to MAX_ATTEMPTS times in all.
   class MovePicker
     MAX_ATTEMPTS = 3
     MAX_COMMENT_LENGTH = 500
+    KATAGO_CANDIDATES = 5
 
     SYSTEM_PROMPT = <<~TEXT.squish
       You are playing a game of Go. Columns are letters from the left, skipping
@@ -29,16 +31,18 @@ module Claude
       MAX_ATTEMPTS * Rails.configuration.x.claude.timeout! + 30.seconds
     end
 
-    def initialize(game, cli: Cli.new)
+    def initialize(game, cli: Cli.new, engine: KataGo::Engine.new)
       @game = game
       @cli = cli
+      @engine = engine
     end
 
     def play!
+      analysis = katago_analysis
       rejected = []
 
       MAX_ATTEMPTS.times do
-        reply = @cli.call(prompt(rejected), system_prompt: SYSTEM_PROMPT, schema: SCHEMA, purpose: "move", game: @game)
+        reply = @cli.call(prompt(rejected, analysis), system_prompt: SYSTEM_PROMPT, schema: SCHEMA, purpose: "move", game: @game)
         move = reply["move"].to_s.strip
 
         # Only an illegal move earns a retry; Game#play! can also refuse for
@@ -56,7 +60,7 @@ module Claude
       raise NoLegalMove, "it suggested #{MAX_ATTEMPTS} illegal moves (#{rejected.map(&:first).join(", ")})"
     end
 
-    def prompt(rejected = [])
+    def prompt(rejected = [], analysis = nil)
       board = @game.board
       color = @game.next_color
 
@@ -67,13 +71,43 @@ module Claude
 
         Current position (X = black, O = white):
         #{diagram(board)}
-
+        #{katago_notes(analysis, color)}
         You are playing #{color}. Choose #{color}'s next move.
         #{rejection_notes(rejected)}
       TEXT
     end
 
     private
+
+    # Context only; Claude plays without it if KataGo is unavailable.
+    def katago_analysis
+      @engine.analyze(@game)
+    rescue KataGo::Error => e
+      Rails.logger.warn("Claude will move without KataGo's analysis: #{e.message}")
+      nil
+    end
+
+    # KataGo reports from black's point of view; restate it for the player
+    # to move.
+    def katago_notes(analysis, color)
+      return "" unless analysis
+
+      candidates = Array(analysis["moveInfos"])
+        .select { |info| info["move"] && info["winrate"] && info["scoreLead"] }
+        .sort_by { |info| info["order"] }.first(KATAGO_CANDIDATES)
+      return "" if candidates.empty?
+
+      lines = candidates.each_with_index.map do |info, i|
+        win_rate = color == "black" ? info["winrate"] : 1 - info["winrate"]
+        lead = (color == "black" ? info["scoreLead"] : -info["scoreLead"]).round(1)
+        standing = lead.zero? ? "even score" : "#{lead.positive? ? "leads" : "trails"} by #{lead.abs} points"
+        "#{i + 1}. #{info["move"]}: win rate #{(win_rate * 100).round}%, #{standing}; " \
+          "likely continuation #{Array(info["pv"]).first(6).join(" ")} (#{info["visits"]} visits)"
+      end
+
+      "\nKataGo (a strong Go engine) analyzed this position. Its top candidates for #{color}, " \
+        "with win rate and score from #{color}'s point of view:\n#{lines.join("\n")}\n"
+    end
 
     def move_list
       return "none" if @game.moves.empty?

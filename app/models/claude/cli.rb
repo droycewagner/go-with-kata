@@ -12,7 +12,7 @@ module Claude
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
       result = parse(run(arguments(system_prompt, schema), prompt))
-      record.update!(cost_usd: result["total_cost_usd"])
+      record.update!(cost_usd: result["total_cost_usd"], api_duration_ms: result["duration_api_ms"])
       result.fetch("structured_output")
     rescue Error => e
       record&.update!(error: e.message)
@@ -33,6 +33,7 @@ module Claude
         "--disable-slash-commands",
         "--no-session-persistence",
         "--model", @config.model!,
+        *([ "--effort", @config.effort ] if @config.effort.present?),
         "--max-budget-usd", @config.max_budget_usd!.to_s,
         "--system-prompt", system_prompt,
         "--json-schema", schema.to_json

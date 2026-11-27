@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_27_174928) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_27_190036) do
   create_table "claude_calls", force: :cascade do |t|
     t.integer "game_id"
     t.string "purpose", null: false
@@ -19,6 +19,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_174928) do
     t.string "error"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "api_duration_ms"
     t.index ["created_at"], name: "index_claude_calls_on_created_at"
     t.index ["game_id"], name: "index_claude_calls_on_game_id"
   end

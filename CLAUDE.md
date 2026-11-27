@@ -18,6 +18,12 @@ subscription; KataGo runs as a local program.
 - Ask before adding gems, importmap packages, or new external services.
 - Keep changes small and runnable; run the tests, RuboCop, and Brakeman before
   saying something works.
+- Before running anything that may take more than a minute (experiments,
+  crosschecks, batches of Claude or KataGo calls), estimate the time and say
+  so, and look for a smaller version first (fewer positions, a sample). If
+  something runs much longer than expected, stop and find out why: it often
+  means unneeded work or a bug (e.g. the crosscheck's 7 minutes was mostly a
+  generator bug and endless 19×19 games).
 - Changes to `config/initializers/` or gems need a server restart; tell the
   owner when that's the case.
 
@@ -40,9 +46,9 @@ Update this file and `CLAUDE.local.md` as part of the work, not afterwards:
 - Done: rules engine, playable board, Claude and KataGo can each play the next
   move for either color on request ("Claude's move" / "KataGo's move"),
   scoring with KataGo's ownership map when both players pass.
-- Next, in order: give Claude KataGo's analysis in its prompt; the chat
-  panel; a per-game setting for which color a computer player plays
-  automatically.
+- Claude's move prompt includes KataGo's analysis (see Decisions).
+- Next, in order: the chat panel; a per-game setting for which color a
+  computer player plays automatically.
 - See `docs/plan.md` for the longer roadmap.
 
 ## Stack and commands
@@ -115,6 +121,27 @@ process), Minitest.
 - **Prompts are rebuilt from the database each time** instead of resuming a
   CLI session, so we control exactly what Claude sees. This is the basis for
   adding game context and past games later.
+- **Claude sees KataGo's analysis but isn't told what to do with it.** The
+  move prompt includes KataGo's top 5 candidates (win rate, score lead,
+  likely continuation, restated for the player to move) as plain context; if
+  KataGo fails, Claude plays without it. On 13 test positions (judged by a
+  400-visit KataGo search), Claude with the analysis played KataGo's #1 every
+  time, at default and at low effort, losing ~0 points; without it, Claude
+  matched KataGo's #1 5 times, lost 2.7 points per move on average (worst
+  9.8), and took ~12s per move. So Claude adds explanation, not strength:
+  "Claude's move" is KataGo's move plus commentary.
+- **Where a Claude move's ~3.5s goes** (measured): KataGo analysis ~0.3–0.7s,
+  starting the `claude` CLI ~0.8s, then the API: ~2.4s to the first token
+  (about 7k mostly uncached prompt tokens, including the CLI's own setup,
+  plus thinking) and the reply. The CLI also makes a small parallel Haiku
+  call titling the session (`generate_session_title`). `--effort low`
+  (`CLAUDE_EFFORT=low`) saved about 1s per move and still picked KataGo's #1.
+  `claude_calls.api_duration_ms` records the API's share.
+- **One long-lived `claude` process would be one growing conversation**
+  (`--input-format stream-json` keeps context between messages: it recalled
+  an earlier message, and turns took ~1s with the history cached). That
+  doesn't fit stateless move prompts, but a session per game could suit the
+  chat panel.
 - **Illegal Claude moves**: sent back with the reason, 3 attempts in all, then
   the turn fails with a message. Claude never passes unless it chose to: an
   automatic pass could end the game. Transport errors (overloaded, timeout)

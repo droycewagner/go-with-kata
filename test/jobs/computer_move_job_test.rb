@@ -15,7 +15,7 @@ class ComputerMoveJobTest < ActiveJob::TestCase
 
   test "records an engine error and ends its turn" do
     @game.request_move!("claude")
-    with_fake_claude("error") { ComputerMoveJob.perform_now(@game, "claude") }
+    with_fake_katago("best") { with_fake_claude("error") { ComputerMoveJob.perform_now(@game, "claude") } }
     @game.reload
 
     assert_empty @game.moves
@@ -25,9 +25,11 @@ class ComputerMoveJobTest < ActiveJob::TestCase
 
   test "ends its turn and re-raises on an unexpected error" do
     @game.request_move!("claude")
-    with_fake_claude("move") do
-      Rails.configuration.x.claude.max_calls_per_hour = "not a number"
-      assert_raises(ArgumentError) { ComputerMoveJob.perform_now(@game, "claude") }
+    with_fake_katago("best") do
+      with_fake_claude("move") do
+        Rails.configuration.x.claude.max_calls_per_hour = "not a number"
+        assert_raises(ArgumentError) { ComputerMoveJob.perform_now(@game, "claude") }
+      end
     end
 
     assert_not @game.reload.thinking?

@@ -26,8 +26,8 @@ $stdin.each_line do |line|
       pid: Process.pid,
       rootInfo: { winrate: 0.62, scoreLead: Float(ENV.fetch("FAKE_KATAGO_LEAD", "-1.26")) },
       moveInfos: [
-        { order: 1, move: "C3" },
-        { order: 0, move: ENV.fetch("FAKE_KATAGO_MOVE", "E5") }
+        { order: 1, move: "C3", winrate: 0.55, scoreLead: -0.4, visits: 30, pv: %w[C3 G7] },
+        { order: 0, move: ENV.fetch("FAKE_KATAGO_MOVE", "E5"), winrate: 0.62, scoreLead: 1.2, visits: 70, pv: %w[E5 C3] }
       ])
   when "score"
     # Top four rows white's, the rest black's (KataGo lists rows from the top).
