@@ -1,72 +1,71 @@
 - last = game.last_move
 
 section.status
-  - if game.playing?
-    p
+  p.status__line
+    - if game.playing?
       span class="stone-icon stone--#{game.next_color}"
       strong = game.next_color.capitalize
       |  to play
-  - else
-    p
+    - else
       strong Game over
       - if game.result
         | : #{game.result}
-
-  p
-    | Move #{game.moves.size}
+    |  · Move #{game.moves.size}
     - if last
       |  · last: #{last.color} #{last.coordinate}
       - if last.by_computer?
         |  (#{last.player_name})
+    - unless game.score
+      br
+      | Captures: black #{board.captures[:black]}, white #{board.captures[:white]} · Komi #{game.komi}
 
   - if (score = game.score)
     table.score
-      tr
-        th
-        th Black
-        th White
-      tr
-        td Territory
-        td = score["black"]["territory"]
-        td = score["white"]["territory"]
-      tr
-        td Prisoners
-        td = score["black"]["prisoners"]
-        td = score["white"]["prisoners"]
-      tr
-        td Komi
-        td
-        td = format_points(score["komi"])
-      tr.score__total
-        td Total
-        td = format_points(score["black"]["total"])
-        td = format_points(score["white"]["total"])
-  - else
-    p Captures: black #{board.captures[:black]}, white #{board.captures[:white]}
-    p Komi: #{game.komi}
+      thead
+        tr
+          th
+          th Black
+          th White
+      tbody
+        tr
+          td Territory
+          td = score["black"]["territory"]
+          td = score["white"]["territory"]
+        tr
+          td Prisoners
+          td = score["black"]["prisoners"]
+          td = score["white"]["prisoners"]
+        tr
+          td Komi
+          td
+          td = format_points(score["komi"])
+        tr.score__total
+          td Total
+          td = format_points(score["black"]["total"])
+          td = format_points(score["white"]["total"])
 
   - if game.playing?
     .actions
       = button_to "Pass", game_moves_path(game), params: { coordinate: "pass" },
-          class: "button", disabled: game.thinking?
+          class: "secondary outline", disabled: game.thinking?
       - Game::COMPUTER_PLAYERS.each do |player|
         = button_to "#{Move::PLAYER_NAMES[player]}'s move", game_computer_moves_path(game),
-            params: { player: player }, class: "button", disabled: game.thinking?
+            params: { player: player }, class: "outline", disabled: game.thinking?
   - elsif game.scoreable?
     .actions
-      = button_to "Count the score", game_score_path(game), class: "button"
+      = button_to "Count the score", game_score_path(game), class: "outline"
 
-  .activity
+  div class=[ "activity", ("activity--reserved" if game.playing?) ]
     - if alert
       p.alert = alert
     - elsif game.thinking?
-      p.thinking #{game.thinking_player_name} is thinking…
+      p.thinking aria-busy="true" #{game.thinking_player_name} is thinking…
     - elsif game.scoring? && !game.scoreable?
-      p.thinking KataGo is counting the score…
+      p.thinking aria-busy="true" KataGo is counting the score…
     - elsif game.move_error.present?
       p.alert = game.move_error
 
-  - if last&.by_computer? && last.comment.present?
+  - if game.playing? && last&.by_computer? && last.comment.present?
     blockquote class="comment comment--#{last.player}"
       strong #{last.player_name}:
       |  #{last.comment}

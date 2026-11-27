@@ -17,6 +17,8 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
    goscorer (scoring); Sabaki's rule test cases.
 6. Faster KataGo: one long-lived process and 100 visits per move (~0.4–1s).
 7. Claude sees KataGo's top candidates in its move prompt (as context only).
+8. UI pass with Pico CSS: slim top bar, one-line status, games table,
+   board that fits narrow screens, chat-shaped right column.
 
 ## Next
 

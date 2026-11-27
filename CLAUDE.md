@@ -73,6 +73,13 @@ process), Minitest.
   at the bottom, `pass`). KataGo uses the same notation.
 - **Games** store moves; positions are rebuilt by replaying them. `board_size`
   is a column; don't hardcode 9 outside defaults.
+- **Styling is Pico CSS** (v2, MIT), vendored as
+  `vendor/stylesheets/pico.min.css` (no build step) and linked before the
+  app's own CSS, so markup stays mostly plain HTML elements. Our CSS
+  (`app/assets/stylesheets/game.css`) adds the board and layout; the board's
+  intersections are buttons, so it resets Pico's button styling for
+  `.board .point`. Use Pico's variables (`--pico-muted-color`, etc.) rather
+  than hard-coded colors.
 - **Views are Slim**, the owner's preference. Mind inline whitespace: Slim
   adds none between elements, so text after an inline tag needs `|` plus an
   extra space (`|  to play`).

@@ -1,15 +1,22 @@
 - content_for :title, "Go vs Claude"
 
-main.page
-  h1 Go vs Claude
-
-  = button_to "New 9×9 game", games_path, class: "button"
+main.container
+  = button_to "New 9×9 game", games_path
 
   - if @games.any?
-    h2 Games
-    ul.game-list
-      - @games.each do |game|
-        li
-          = link_to "Game ##{game.id}", game
-          |  · #{game.board_size}×#{game.board_size} · #{pluralize(game.moves.size, "move")}
-          |  · #{game.result || (game.playing? ? "in progress" : "counting the score")}
+    table.games
+      thead
+        tr
+          th Game
+          th Size
+          th Moves
+          th Result
+          th Started
+      tbody
+        - @games.each do |game|
+          tr
+            td = link_to "##{game.id}", game
+            td #{game.board_size}×#{game.board_size}
+            td = game.moves.size
+            td = game.result || (game.playing? ? "In progress" : "Counting the score…")
+            td = l(game.created_at, format: :short)
