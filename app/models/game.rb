@@ -4,6 +4,9 @@ class Game < ApplicationRecord
   COMPUTER_PLAYERS = [ *KATAGO_PLAYERS, "claude" ].freeze
   # Who can be set to play a color (Claude can't: its moves are KataGo's).
   SEAT_PLAYERS = [ "human", *KATAGO_PLAYERS ].freeze
+  # Who may hold the turn lock: a computer player making a move, or Claude
+  # answering "Ask Claude" (one call, so its lock expires sooner).
+  TURN_HOLDERS = [ *COMPUTER_PLAYERS, "claude_advice" ].freeze
   SCORING_TIMEOUT = 1.minute
   # Between automatic computer moves, so a KataGo-vs-KataGo game can be followed.
   AUTOPLAY_PAUSE = 1.5.seconds
@@ -17,8 +20,9 @@ class Game < ApplicationRecord
   validates :board_size, inclusion: { in: BOARD_SIZES }
   validates :handicap, inclusion: { in: [ 0, *Go::Handicap::COUNTS ] }
   validates :black_player, :white_player, inclusion: { in: SEAT_PLAYERS }
-  validates :komi, numericality: true
+  validates :komi, numericality: { in: -400..400 } # KataGo's limits
   validate :komi_is_a_multiple_of_a_half
+  validate :players_fixed_once_over, on: :update
 
   broadcasts_refreshes
 
@@ -32,8 +36,14 @@ class Game < ApplicationRecord
     end
   end
 
+  # How long a turn may hold the lock before it's treated as dead (e.g. the
+  # server stopped mid-turn).
+  def self.max_turn_duration(holder)
+    holder == "claude_advice" ? Claude::Advisor.max_duration : move_picker(holder).max_duration
+  end
+
   def move_picker_for(player)
-    player == "claude" ? Claude::MovePicker.new(self) : Game.move_picker(player).new(self, player: player)
+    Game.move_picker(player).new(self, player: player)
   end
 
   # A new game's form starts with KataGo as white, and komi blank so it
@@ -90,6 +100,7 @@ class Game < ApplicationRecord
   # "Ask KataGo": its top candidates for the player to move, posted to the
   # chat once per position. Uses the saved analysis when it can.
   def post_katago_candidates!(engine: KataGo::Engine.new, limit: 5)
+    raise Go::IllegalMove, "the game is over" unless playing?
     return katago_candidates_entry if katago_candidates_entry
 
     color = next_color
@@ -148,8 +159,8 @@ class Game < ApplicationRecord
   end
 
   def thinking?
-    thinking_since.present? && thinking_player.in?(COMPUTER_PLAYERS) &&
-      thinking_since > Game.move_picker(thinking_player).max_duration.ago
+    thinking_since.present? && thinking_player.in?(TURN_HOLDERS) &&
+      thinking_since > Game.max_turn_duration(thinking_player).ago
   end
 
   # When the current wait (a computer's turn, or counting) times out, if
@@ -157,14 +168,14 @@ class Game < ApplicationRecord
   # refreshes itself at this time (the refresh Stimulus controller).
   def wait_ends_at
     if thinking?
-      thinking_since + Game.move_picker(thinking_player).max_duration
+      thinking_since + Game.max_turn_duration(thinking_player)
     elsif scoring? && !scoreable?
       scoring_since + SCORING_TIMEOUT
     end
   end
 
   def thinking_player_name
-    Move::PLAYER_NAMES[thinking_player]
+    Move::PLAYER_NAMES[thinking_player.delete_suffix("_advice")]
   end
 
   def request_move!(player, wait: 0.seconds)
@@ -193,7 +204,7 @@ class Game < ApplicationRecord
 
   # Starts KataGo's turn if it plays the color to move. Call it after a move
   # or a change of players; it does nothing if a turn is already running.
-  def continue!(pause: 0.seconds)
+  def continue!
     # The caller's copy may predate a seat change or a released turn lock
     # from another request or job; decide on the current state.
     reload
@@ -206,7 +217,10 @@ class Game < ApplicationRecord
       return update!(move_error: "KataGo stopped playing automatically after #{moves.size} moves")
     end
 
-    request_move!(player, wait: pause)
+    # Pause only between two KataGo seats' moves; a human (or a move played
+    # for a human's color with "KataGo's move") gets an answer at once.
+    autoplay = last_move && player_for(last_move.color).in?(KATAGO_PLAYERS)
+    request_move!(player, wait: autoplay ? AUTOPLAY_PAUSE : 0.seconds)
   rescue Go::IllegalMove # another turn started meanwhile
     nil
   end
@@ -219,7 +233,7 @@ class Game < ApplicationRecord
     raise Go::IllegalMove, "#{thinking_player_name} is already thinking" if thinking?
     ClaudeCall.check_rate_limit!
 
-    claim_turn!("claude")
+    claim_turn!("claude_advice")
     ClaudeAdviceJob.perform_later(self)
   end
 
@@ -315,6 +329,13 @@ class Game < ApplicationRecord
   def normalize(coordinate)
     return "pass" if coordinate.to_s.strip.casecmp?("pass")
     Go::Coordinate.to_s(Go::Coordinate.parse(coordinate, board_size))
+  end
+
+  # The finished scoreboard shows who played each color.
+  def players_fixed_once_over
+    return if playing? || !(black_player_changed? || white_player_changed?)
+
+    errors.add(:base, "Players can't change once the game is over")
   end
 
   def komi_is_a_multiple_of_a_half

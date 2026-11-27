@@ -4,6 +4,12 @@ module Claude
   class Advisor
     MAX_LENGTH = 1500
 
+    # The longest an answer can legitimately take (one Claude call, plus
+    # KataGo's analysis and starting the CLI), after which its lock expires.
+    def self.max_duration
+      Rails.configuration.x.claude.timeout! + 30.seconds
+    end
+
     SYSTEM_PROMPT = <<~TEXT.squish
       You are analyzing a game of Go alongside the player. Columns are letters
       from the left, skipping I; rows are numbers with 1 at the bottom. Write

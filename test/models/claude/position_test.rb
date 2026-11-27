@@ -5,7 +5,7 @@ class Claude::PositionTest < ActiveSupport::TestCase
     game = Game.create!(handicap: 2, komi: 0.5)
     text = Claude::Position.new(game).to_s
 
-    assert_includes text, "Handicap: 2 black stones (G7, C3) placed before the first move; white moved first."
+    assert_includes text, "Handicap: 2 black stones (G7, C3) placed before the first move; white moves first."
     assert_includes text, " 7 . . . . . . X . ."
   end
 

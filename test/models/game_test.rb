@@ -232,9 +232,11 @@ class GameTest < ActiveSupport::TestCase
     assert @game.play!(" pass ").pass?
   end
 
-  test "komi must be a multiple of 0.5" do
+  test "komi must be a multiple of 0.5, within KataGo's limits" do
     assert Game.new(komi: 7.5).valid?
     assert_not Game.new(komi: 6.3).valid?
+    assert Game.new(komi: -400).valid?
+    assert_not Game.new(komi: 400.5).valid?
   end
 
   # These tests load the game twice, like two requests (or a request and a
@@ -269,6 +271,34 @@ class GameTest < ActiveSupport::TestCase
 
     assert_raises(Go::IllegalMove, match: /already/) { stale.request_score! }
     assert @game.reload.finished?
+  end
+
+  test "two copies of the game can't both start a computer turn" do
+    stale = Game.find(@game.id)
+    @game.request_move!("katago")
+
+    # The stale copy doesn't know KataGo is thinking; the compare-and-swap does.
+    assert_not stale.thinking?
+    assert_raises(Go::IllegalMove, match: /already thinking/) { stale.request_move!("katago") }
+  end
+
+  test "two copies of the game can't both start counting" do
+    @game.update!(status: :finished, result: "Both players passed")
+    stale = Game.find(@game.id)
+    @game.request_score!
+
+    assert_raises(Go::IllegalMove, match: /already being counted/) { stale.request_score! }
+  end
+
+  test "a late count or a late failure doesn't overwrite a finished game" do
+    %w[pass pass].each { |move| @game.play!(move) }
+    @game.update!(status: :finished, result: "Black resigned", resigned_by: "black")
+
+    with_fake_katago("score") { KataGo::Scorer.new(@game).score! }
+    @game.scoring_failed!("too late")
+    @game.reload
+
+    assert_equal [ "Black resigned", nil, nil ], [ @game.result, @game.score, @game.move_error ]
   end
 
   test "continue! decides on the current seats, not those of the copy it's called on" do
@@ -309,7 +339,17 @@ class GameTest < ActiveSupport::TestCase
     assert_equal advice, @game.reload.claude_advice_entry
   end
 
-  test "Claude can't be asked in a finished game or past the rate limit" do
+  test "Ask Claude's lock lasts one Claude call, not a move's three attempts" do
+    freeze_time do
+      @game.request_advice!
+
+      assert_equal [ "claude_advice", "Claude" ], [ @game.thinking_player, @game.thinking_player_name ]
+      assert_equal Time.current + Claude::Advisor.max_duration, @game.wait_ends_at
+      assert_operator Claude::Advisor.max_duration, :<, Claude::MovePicker.max_duration
+    end
+  end
+
+    test "Claude can't be asked in a finished game or past the rate limit" do
     with_fake_claude("move", max_calls_per_hour: 0) do
       assert_raises(Claude::RateLimited) { @game.request_advice! }
     end

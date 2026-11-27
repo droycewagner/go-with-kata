@@ -21,11 +21,15 @@ $stdin.each_line do |line|
   case mode
   when "best"
     reply(query, isDuringSearch: true, moveInfos: [ { order: 0, move: "A1" } ])
-    # With includePolicy, the human model's prediction: every weight on one point.
-    if query["includePolicy"]
+    # Like real KataGo, the human model's prediction only with -human-model:
+    # every weight on one point, and -1 on occupied points.
+    if query["includePolicy"] && ARGV.include?("-human-model")
       size = query["boardXSize"]
-      x, y = ENV.fetch("FAKE_KATAGO_HUMAN_MOVE", "G7").then { |c| [ "ABCDEFGHJKLMNOPQRST".index(c[0]), c[1..].to_i - 1 ] }
-      human_policy = Array.new(size * size + 1, 0.0).tap { |policy| policy[(size - 1 - y) * size + x] = 1.0 }
+      index = ->(c) { (size - c[1..].to_i) * size + "ABCDEFGHJKLMNOPQRST".index(c[0]) }
+      human_policy = Array.new(size * size + 1, 0.0)
+      human_policy[index[ENV.fetch("FAKE_KATAGO_HUMAN_MOVE", "G7")]] = 1.0
+      stones = query["initialStones"].map(&:last) + query["moves"].map(&:last)
+      stones.reject { |c| c == "pass" }.each { |c| human_policy[index[c]] = -1 }
     end
     reply(query,
       query: query,

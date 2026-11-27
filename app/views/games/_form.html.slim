@@ -1,7 +1,11 @@
 
 / An ordinary submit, not Turbo: the dialog holding this form is
 / turbo-permanent, so a Turbo visit would carry it, still open, to the game.
-= form_with model: game, data: { turbo: false } do |f|
+/ In the dialog, ids get a prefix so they don't clash with the New game
+/ page's copy of this form.
+- namespace = local_assigns[:dialog]
+- hint = [ namespace, "komi-hint" ].compact.join("-")
+= form_with model: game, namespace: namespace, data: { turbo: false } do |f|
   - if game.errors.any?
     p.alert = game.errors.full_messages.to_sentence
 
@@ -22,8 +26,8 @@
       = f.select :handicap, [ [ "None", 0 ], *Go::Handicap::COUNTS.map { |n| [ "#{n} stones", n ] } ]
     label
       | Komi
-      = f.number_field :komi, step: 0.5, placeholder: "Default", aria: { describedby: "komi-hint" }
-      small#komi-hint 6.5, or 0.5 with a handicap
+      = f.number_field :komi, step: 0.5, min: -400, max: 400, placeholder: "Default", aria: { describedby: hint }
+      small id=hint 6.5, or 0.5 with a handicap
 
   .form-actions
     - if local_assigns[:dialog]

@@ -7,7 +7,8 @@ class AdviceControllerTest < ActionDispatch::IntegrationTest
     assert_enqueued_with(job: ClaudeAdviceJob, args: [ @game ]) { post game_advice_path(@game) }
     follow_redirect!
 
-    assert_select ".actions .thinking[aria-label=?]", "Claude is thinking…"
+    assert_select ".actions .thinking[aria-hidden=true][title=?]", "Claude is thinking…"
+    assert_select "[role=status]", text: "Claude is thinking…"
   end
 
   test "explains why Claude can't be asked" do

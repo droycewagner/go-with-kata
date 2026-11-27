@@ -146,17 +146,28 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "handing the color to move to KataGo starts its turn; handing it back stops autoplay" do
-    game = Game.create!
+  test "handing the color to move to KataGo starts its turn; handing it back stops after that move" do
+    game = Game.create!(white_player: "katago")
 
     assert_enqueued_with(job: ComputerMoveJob, args: [ game, "katago" ]) do
       patch game_path(game), params: { game: { black_player: "katago" } }
     end
     assert_redirected_to game_path(game)
-    assert_equal "katago", game.reload.black_player
+    patch game_path(game), params: { game: { black_player: "human", white_player: "human" } }
 
-    patch game_path(game), params: { game: { black_player: "human" } }
-    assert_equal "human", game.reload.black_player
+    # The turn already under way still plays; nothing follows it.
+    assert_no_enqueued_jobs(only: ComputerMoveJob) do
+      with_fake_katago("best") { ComputerMoveJob.perform_now(game, "katago") }
+    end
+    assert_equal [ 1, false ], [ game.moves.count, game.reload.thinking? ]
+  end
+
+  test "a new handicap game with KataGo as white starts with KataGo's move" do
+    assert_enqueued_jobs 1, only: ComputerMoveJob do
+      post games_path, params: { game: { board_size: 9, handicap: 2, komi: "", black_player: "human", white_player: "katago" } }
+    end
+    game = Game.last
+    assert_equal [ "white", "katago" ], [ game.next_color, game.thinking_player ]
   end
 
   test "a card's switch shows You or KataGo; a KataGo's half opens a menu of KataGo players" do
@@ -225,5 +236,38 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
 
     assert_select "head meta[name=turbo-refresh-method][content=morph]"
     assert_select "head meta[name=turbo-refresh-scroll][content=preserve]"
+  end
+
+  test "players can't change once the game is over" do
+    game = Game.create!(white_player: "katago", status: :finished, resigned_by: "black")
+    patch game_path(game), params: { game: { white_player: "human" } }
+    follow_redirect!
+
+    assert_select ".alert", /Players can't change once the game is over/
+    assert_equal "katago", game.reload.white_player
+  end
+
+  test "the status line is always on the page, empty while nothing is under way" do
+    get game_path(Game.create!)
+
+    assert_select "html[lang=en]"
+    assert_select "p[role=status]", text: ""
+  end
+
+  test "the New game page and the dialog's copy of the form don't share ids" do
+    get new_game_path
+
+    ids = css_select("[id]").map { |element| element["id"] }
+    assert_empty ids.tally.select { |_, count| count > 1 }.keys
+    assert_select "#new-game #new-game_game_komi[aria-describedby=new-game-komi-hint]"
+    assert_select "#new-game #new-game-komi-hint"
+  end
+
+  test "browsers without the command attributes the app relies on get the unsupported page" do
+    get root_path, headers: { "User-Agent" => "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15" }
+    assert_response :not_acceptable
+
+    get root_path, headers: { "User-Agent" => "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36" }
+    assert_response :success
   end
 end

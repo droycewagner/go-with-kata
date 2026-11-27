@@ -22,6 +22,16 @@ module GamesHelper
     game.score["territory"].flat_map { |owner, coordinates| coordinates.map { |c| [ c, owner ] } }.to_h
   end
 
+  # What's under way, for the screen-reader status line: a computer's turn
+  # or the count.
+  def turn_status(game)
+    if game.thinking?
+      "#{game.thinking_player_name} is thinking…"
+    elsif game.scoring? && !game.scoreable?
+      "KataGo is counting the score…"
+    end
+  end
+
   # Who can be chosen to play a color. The human-like KataGo players are
   # offered only when the human SL model is installed.
   def seat_players(current = nil)

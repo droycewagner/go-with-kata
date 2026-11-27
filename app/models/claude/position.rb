@@ -42,7 +42,7 @@ module Claude
       return "" if @game.handicap.zero?
 
       "Handicap: #{@game.handicap} black stones (#{@game.handicap_stones.join(", ")}) " \
-        "placed before the first move; white moved first.\n"
+        "placed before the first move; white moves first.\n"
     end
 
     def move_list

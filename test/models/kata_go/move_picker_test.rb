@@ -73,7 +73,8 @@ class KataGo::MovePickerTest < ActiveSupport::TestCase
 
   test "human-like moves are drawn in proportion to the human model's predictions" do
     # 9x9: A9 is the first point, B9 the second; the last entry is pass.
-    policy = [ 0.25, 0.75, *Array.new(79, 0.0), 0.5 ]
+    # -1 marks illegal points (here C9 and D9), which must never be drawn.
+    policy = [ 0.25, 0.75, -1, -1, *Array.new(77, 0.0), 0.5 ]
     engine = FakeEngine.new({ "moveInfos" => [ { "order" => 0, "move" => "E5" } ],
       "rootInfo" => { "winrate" => 0.5, "scoreLead" => 0.0 }, "humanPolicy" => policy })
     pick = ->(roll) { KataGo::MovePicker.new(Game.create!, player: "katago_10k", engine: engine, random: Struct.new(:rand).new(roll)).play!.coordinate }
@@ -86,6 +87,12 @@ class KataGo::MovePickerTest < ActiveSupport::TestCase
 
     assert_raises(KataGo::Failed, match: /human-like model isn't loaded/) do
       KataGo::MovePicker.new(@game, player: "katago_10k", engine: engine).play!
+    end
+  end
+
+  test "a human-like player fails clearly when KataGo runs without the human model" do
+    assert_raises(KataGo::Failed, match: /human-like model isn't loaded/) do
+      with_fake_katago("best") { KataGo::MovePicker.new(@game, player: "katago_10k").play! }
     end
   end
 end

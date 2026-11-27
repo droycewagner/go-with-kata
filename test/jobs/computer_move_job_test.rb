@@ -78,4 +78,15 @@ class ComputerMoveJobTest < ActiveJob::TestCase
     end
     assert_not @game.reload.thinking?
   end
+
+  test "KataGo answers at once after a move it played for a human's color" do
+    @game.update!(white_player: "katago") # black is human; "KataGo's move" plays for black
+    @game.request_move!("katago")
+
+    freeze_time do
+      assert_enqueued_with(job: ComputerMoveJob, args: [ @game, "katago" ], at: Time.current) do
+        with_fake_katago("best") { ComputerMoveJob.perform_now(@game, "katago") }
+      end
+    end
+  end
 end

@@ -4,8 +4,12 @@ Rails.application.configure do
   # KataGo's human SL model, for human-like players ("KataGo 10k"); optional.
   # In storage/, not next to the model above: that directory is inside the
   # Homebrew package and is replaced when KataGo is upgraded.
-  config.x.katago.human_model = ENV.fetch("KATAGO_HUMAN_MODEL") do
-    Rails.root.join("storage/katago/b18c384nbt-humanv0.bin.gz").then { |path| path.to_s if path.exist? }
+  # Only if the file exists: KataGo won't start at all with a bad path.
+  human_model = ENV.fetch("KATAGO_HUMAN_MODEL") { Rails.root.join("storage/katago/b18c384nbt-humanv0.bin.gz").to_s }
+  if File.exist?(human_model)
+    config.x.katago.human_model = human_model
+  elsif ENV["KATAGO_HUMAN_MODEL"]
+    warn "KATAGO_HUMAN_MODEL: no file at #{human_model}; human-like KataGo players are off"
   end
   config.x.katago.config = Rails.root.join("config/katago/analysis.cfg").to_s
   config.x.katago.max_visits = 100      # per move: ~1s, still far beyond human strength on 9x9

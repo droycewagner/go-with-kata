@@ -146,9 +146,13 @@ process), Minitest.
   color in its own variable. Human-like players are offered only when the
   human SL model is installed (`config.x.katago.human_model`).
   `Game#continue!` starts KataGo's turn when it plays the color to move; it's
-  called after a human move, after a computer move (with `AUTOPLAY_PAUSE` so
-  KataGo-vs-KataGo can be followed), and when the players or game change.
+  called after a human move, after a computer move, and when the players
+  or game change. It pauses (`AUTOPLAY_PAUSE`) only between two KataGo
+  seats' moves, so KataGo-vs-KataGo can be followed; a human, or a move
+  played for a human's color with "KataGo's move", gets an answer at once.
   Switching a color back to "You" stops autoplay after the move in progress.
+  Players can't change once the game is over (the finished scoreboard shows
+  who played).
 - **Resign**: `Game#resign!` for the human's color (the color to move if
   both are human); `games.resigned_by` keeps a resigned game out of
   `scoreable?`, and the games list shows `B+R`/`W+R`.
@@ -168,8 +172,9 @@ process), Minitest.
   and the Advisor won't call Claude again). Answers are marked
   `"kind" => "advice"` in `data` (`Message#advice?`), so Claude's chat
   replies at the same move won't count as the answer. There's no unique index, unlike
-  Ask KataGo, because Claude's future chat replies will share move numbers. It holds the same turn lock as a computer move so
-  the position can't change under the answer. `Claude::Position` builds the
+  Ask KataGo, because Claude's future chat replies will share move numbers. It holds the turn lock
+  (as `claude_advice`, which expires after one Claude call rather than a
+  move's three attempts) so the position can't change under the answer. `Claude::Position` builds the
   position description (board, moves, KataGo's candidates) shared by every
   Claude prompt.
 - **Scoring**: two passes in a row set the game to `scoring` and queue
@@ -258,8 +263,10 @@ process), Minitest.
   call latency (~5s) anyway.
 - **Turn lock**: claiming a turn is a compare-and-swap on `thinking_since`
   (`UPDATE … WHERE thinking_since = <value we read>`), so double clicks can't
-  start two turns. A lock expires after the picker's `max_duration` (derived
-  from its timeout settings) in case the server died mid-turn.
+  start two turns. A lock expires after `Game.max_turn_duration` (the
+  picker's or `Claude::Advisor`'s `max_duration`, derived from timeouts) in
+  case the server died mid-turn. A screen-reader status line that's always
+  on the page (`turn_status`) announces turns and the count.
 - **Moves and resignations re-check the game under a lock.** `play!` and
   `resign!` run in `with_lock`, which reloads the game inside a write
   transaction (Rails opens SQLite transactions as IMMEDIATE, so writers
@@ -273,8 +280,8 @@ process), Minitest.
   use simple ko and forbid suicide like our engine, so KataGo's moves are
   always legal for us. Claude's prompt states the same rules.
 - **Komi defaults to 6.5**, the standard for Japanese (territory) scoring; a
-  half point rules out ties. Komi must be a multiple of 0.5 (KataGo rejects
-  anything else).
+  half point rules out ties. Komi must be a multiple of 0.5 within ±400
+  (KataGo rejects anything else; the bound was checked with real queries).
 - **A long-lived KataGo process and 100 visits per move**: a new process
   per query cost ~0.9s (startup plus GPU warm-up) on top of the search, so
   moves took ~2.5s. Keeping KataGo running and searching 100 visits (still far
@@ -357,6 +364,14 @@ process), Minitest.
 - **The human SL model lives in `storage/katago/`** (gitignored), not next
   to the Homebrew models: `/opt/homebrew/share/katago` is a symlink into the
   versioned package, so files added there vanish on `brew upgrade`.
+- **Browser minimums** (`allow_browser`): the first versions with HTML's
+  command attributes (Chrome 135, Firefox 144, Safari 26.2), which open the
+  New game dialog; older browsers get Rails's unsupported-browser page
+  rather than a button that does nothing. CSS anchor positioning (the
+  players' menu) and `closedby` degrade acceptably where missing.
+- **A bad `KATAGO_HUMAN_MODEL` turns off only the human-like players**:
+  KataGo won't start at all with a missing `-human-model` file, so the
+  initializer uses the path only if the file exists, and warns otherwise.
 - **Settings use bang readers** (`config.x.claude.max_calls_per_hour!`) so a
   missing setting raises a clear `KeyError` instead of a `nil` comparison.
   Initializers only load at boot; a stale server was the cause once.

@@ -76,4 +76,12 @@ class KatagoCandidatesControllerTest < ActionDispatch::IntegrationTest
       Message.create!(game: @game, role: "katago", move_number: 1, body: "Top moves again", data: {})
     end
   end
+
+  test "KataGo can't be asked once the game is over" do
+    @game.update!(status: :finished, resigned_by: "black")
+    ask_katago
+
+    assert_select ".alert", /Can't ask KataGo: the game is over/
+    assert_empty @game.messages
+  end
 end

@@ -30,8 +30,9 @@ module Claude
       MAX_ATTEMPTS * Rails.configuration.x.claude.timeout! + 30.seconds
     end
 
-    def initialize(game, cli: Cli.new, engine: KataGo::Engine.new)
+    def initialize(game, player: "claude", cli: Cli.new, engine: KataGo::Engine.new)
       @game = game
+      @player = player
       @cli = cli
       @engine = engine
     end
@@ -53,7 +54,7 @@ module Claude
           next
         end
 
-        return @game.play!(move, player: "claude", comment: reply["comment"].to_s.squish.truncate(MAX_COMMENT_LENGTH))
+        return @game.play!(move, player: @player, comment: reply["comment"].to_s.squish.truncate(MAX_COMMENT_LENGTH))
       end
 
       raise NoLegalMove, "it suggested #{MAX_ATTEMPTS} illegal moves (#{rejected.map(&:first).join(", ")})"
