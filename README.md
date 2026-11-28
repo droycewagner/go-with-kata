@@ -5,8 +5,7 @@ Claude (through the Claude Code CLI) to talk the position through. A personal
 Rails 8 app that runs locally.
 
 KataGo can play either color or both, at full strength or like a human 1d or
-10k player. "KataGo's move" plays KataGo's choice for whichever color is up,
-with its evaluation. "Ask KataGo" lists its top candidate moves in the game's
+10k player. "KataGo's move" plays KataGo's choice for whichever color is up. "Ask KataGo" lists its top candidate moves in the game's
 chat; click one to play it. "Ask Claude" posts Claude's read on the position,
 using KataGo's analysis as context, and you can chat with Claude about the
 game; Claude doesn't play. When both players pass, KataGo's ownership estimate

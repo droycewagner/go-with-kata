@@ -27,7 +27,8 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
     position; the analysis is saved per position and shared with "Ask Claude"
     and "KataGo's move".
 11. Claude's answers turn KataGo's suggested moves into inline buttons;
-    computer move comments live in the chat.
+    computer move comments live in the chat (later dropped: moves aren't
+    listed in the chat).
 12. New-game form (players, 9×9 or 13×13, handicap, komi); KataGo plays
     either color or both, switchable on the player cards; resign.
 13. Human-like KataGo players (1d, 10k) from KataGo's human SL model.

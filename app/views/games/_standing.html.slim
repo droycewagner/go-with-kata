@@ -1,9 +1,0 @@
-/ KataGo's evaluation after a move, like the games list: the leader's stone
-/ and lead ("○ +1.3"), then the leader's win rate.
-span.standing title=(standing[:color] ? "#{standing[:color].capitalize} leads by #{format_points(standing[:lead])}" : "Even")
-  - if standing[:color]
-    => stone_icon(standing[:color])
-    | +#{format_points(standing[:lead])}
-  - else
-    | Even
-  span.muted< #{(standing[:win_rate] * 100).round}%

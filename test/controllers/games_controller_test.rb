@@ -68,36 +68,14 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     assert_select "button.point[title=E5][disabled] .stone--black.last-move"
   end
 
-  test "shows KataGo's move with its evaluation on one line, from the leader's side" do
+  test "KataGo's moves show on the board, not in the chat" do
     game = Game.create!
     game.play!("E5", player: "katago", evaluation: { "win_rate" => 0.38, "score_lead" => -1.3 })
     get game_path(game)
 
-    assert_select ".status__line", 0 # the board marks the last move
-    assert_select ".chat .message--katago .message__meta", /KataGo · move 1\s+E5/
-    assert_select ".chat .message--katago .message__meta--standing .leader + .standing"
-    assert_select ".chat .message--katago .standing[title=?]", "White leads by 1.3" do
-      assert_select ".stone--white"
-      assert_select "*", /\+1\.3\s+62%/
-    end
-    assert_select ".chat .message--katago .message__body", 0
-  end
-
-  test "a computer move without an evaluation is still listed, without one" do
-    game = Game.create!
-    game.play!("E5", player: "katago_10k")
-    get game_path(game)
-
-    assert_select ".chat .message--katago_10k .message__meta", /KataGo 10k · move 1\s+E5/
-    assert_select ".chat .standing", 0
-  end
-
-    test "a computer move's comment still shows as text" do
-    game = Game.create!
-    game.moves.create!(number: 1, color: "black", coordinate: "E5", player: "claude", comment: "Taking the center.") # Claude played, once
-    get game_path(game)
-
-    assert_select ".chat .message--claude .message__body", text: "Taking the center."
+    assert_select "button.point[title=E5] .stone--black.last-move"
+    assert_select ".status__line", 0 # only a pass, which leaves no mark, gets a line
+    assert_select ".chat .message", 0
   end
 
   test "the chat knows its newest message, so a new one can scroll into view" do

@@ -97,7 +97,7 @@ are Rails's defaults, kept for hosting later; nothing here uses them yet.
   `katago`, or a human-like KataGo (`katago_1d`, `katago_10k`; ranks in
   `KataGo::MovePicker::HUMAN_RANKS`, offered only when the human SL model is
   installed). `moves.player` records who played each move; old games also
-  have moves by `claude`, with a `comment`.
+  have moves by `claude`, with a `comment` (shown only in the SGF export).
 - **Turns**: `Game#request_move!` → `ComputerMoveJob` → `KataGo::MovePicker`
   → `Game#play!`. `Game#continue!` starts KataGo's turn whenever it plays the
   color to move (after any move, a seat change, or a Claude answer). It
@@ -115,8 +115,10 @@ are Rails's defaults, kept for hosting later; nothing here uses them yet.
   place that runs the CLI. Answers record the KataGo moves Claude was shown
   (`data["katago_moves"]`), which become inline buttons while the position
   is unchanged.
-- **Chat log** (`games/_chat`): `Game#chat_entries` merges computer moves and
-  `Message`s in game order. Model text is always escaped plain text
+- **Chat log** (`games/_chat`): the game's `Message`s, which are in game
+  order (each is created at the current move). KataGo's moves aren't listed:
+  the board shows them, and each move's evaluation (`moves.evaluation`)
+  goes into the SGF export. Model text is always escaped plain text
   (`plain_text`), never sanitized HTML: the sanitizer reads "x<y" as a tag.
   The log is `column-reverse` (newest first in the markup) so it starts
   scrolled to the bottom; the `chat` controller keeps the reader's place.

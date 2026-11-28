@@ -404,14 +404,4 @@ class GameTest < ActiveSupport::TestCase
     assert_equal [ 3, 1 ], [ game.board_after(2).to_s.count("X"), game.board_after(2).to_s.count("O") ]
     assert_equal game.board.to_s, game.board_after(2).to_s
   end
-
-  test "the chat interleaves computer moves and Claude's answers in game order" do
-    @game.play!("E5", player: "katago")
-    @game.play!("C3", player: "katago")
-    # Created last, but about the position after move 1.
-    @game.messages.create!(role: "claude", body: "Approach.", move_number: 1)
-
-    entries = @game.reload.chat_entries
-    assert_equal [ "E5", "Approach.", "C3" ], entries.map { |e| e.try(:coordinate) || e.body }
-  end
 end

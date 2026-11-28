@@ -125,15 +125,6 @@ class Game < ApplicationRecord
     messages.find { |message| message.role == "katago" && message.move_number == moves.size }
   end
 
-  # Computer moves and messages in game order: a move comes before answers
-  # given after it. (The human's own moves are on the board.)
-  def chat_entries
-    computer_moves = moves.reject { |move| move.player == "human" }
-    (computer_moves + messages.to_a).sort_by do |entry|
-      entry.is_a?(Move) ? [ entry.number, 0, entry.created_at ] : [ entry.move_number, 1, entry.created_at ]
-    end
-  end
-
   # number: the move number KataGo chose the move for, so a move chosen for
   # one position is never played on another.
   def play!(coordinate, player: "human", evaluation: nil, number: nil)

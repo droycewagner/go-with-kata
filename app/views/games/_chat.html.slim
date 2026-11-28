@@ -4,25 +4,8 @@
 article.chat
   header Chat
   #chat-log.chat__log data-controller="chat" data-chat-latest-message-value=game.messages.last&.id data-action="scroll->chat#save turbo:before-render@document->chat#save turbo:render@document->chat#restore"
-    - game.chat_entries.reverse_each do |entry|
-      - if entry.is_a?(Message)
-        = render "message", message: entry, game: game
-      - else
-        .message id=dom_id(entry) class="message--#{entry.player}"
-          - standing = entry.standing
-          .message__meta class=("message__meta--standing" if standing)
-            span
-              strong = entry.player_name
-              span.muted
-                |  · move #{entry.number}
-                =< stone_icon(entry.color)
-                =< entry.pass? ? "pass" : entry.coordinate
-            - if standing
-              span.leader aria-hidden="true"
-              = render "standing", standing: standing
-          / Only moves Claude played, in older games, have a comment.
-          - if entry.comment.present?
-            .message__body = plain_text(entry.comment)
+    - game.messages.reverse_each do |message|
+      = render "message", message: message, game: game
   - if game.playing?
     / The field is permanent so a refresh (KataGo moving) doesn't wipe what's
     / being typed; message-form clears it once a message is sent.

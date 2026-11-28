@@ -1,8 +1,8 @@
 import { Controller } from "@hotwired/stimulus"
 
 // Keeps the chat where the reader left it when Turbo morphs the page (a
-// morph otherwise resets it to the newest entry), so computer moves arriving
-// don't pull the reader down. A new message (an answer to Ask KataGo or Ask
+// morph otherwise resets it to the newest entry), so a refresh (KataGo
+// moving) doesn't pull the reader down. A new message (an answer to Ask KataGo or Ask
 // Claude, which come from a click) scrolls to the newest entry; so does
 // already being there.
 //
