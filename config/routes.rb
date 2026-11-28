@@ -5,6 +5,7 @@ Rails.application.routes.draw do
     resources :moves, only: :create
     resources :computer_moves, only: :create
     resource :advice, only: :create, controller: "advice"
+    resources :messages, only: :create
     resources :katago_candidates, only: :create
     resource :score, only: :create
     resource :resignation, only: :create

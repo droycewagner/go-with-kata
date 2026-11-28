@@ -44,9 +44,9 @@ html lang="en" data-theme=cookies[:theme].presence_in(ThemesController::THEMES)
             / submits (not through Turbo, which doesn't update <html>).
             = form_with url: theme_path, method: :patch, data: { turbo: false, controller: "theme", action: "theme#switch" } do
               button.theme-toggle__dark type="submit" name="theme" value="dark" title="Dark mode" aria-label="Switch to dark mode"
-                = theme_icon(:moon)
+                = icon(:moon)
               button.theme-toggle__light type="submit" name="theme" value="light" title="Light mode" aria-label="Switch to light mode"
-                = theme_icon(:sun)
+                = icon(:sun)
           li
             button.new-game type="button" commandfor="new-game" command="show-modal" New game
     = yield

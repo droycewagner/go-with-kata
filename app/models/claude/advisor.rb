@@ -48,7 +48,7 @@ module Claude
 
     def prompt(position)
       <<~TEXT
-        #{position}
+        #{Conversation.new(@game)}#{position}
         It's #{position.color}'s turn. The player to move asks for your read on the position.
       TEXT
     end

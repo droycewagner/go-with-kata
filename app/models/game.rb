@@ -4,9 +4,11 @@ class Game < ApplicationRecord
   COMPUTER_PLAYERS = [ *KATAGO_PLAYERS, "claude" ].freeze
   # Who can be set to play a color (Claude can't: its moves are KataGo's).
   SEAT_PLAYERS = [ "human", *KATAGO_PLAYERS ].freeze
-  # Who may hold the turn lock: a computer player making a move, or Claude
-  # answering "Ask Claude" (one call, so its lock expires sooner).
-  TURN_HOLDERS = [ *COMPUTER_PLAYERS, "claude_advice" ].freeze
+  # Claude answering "Ask Claude" or the player's chat message. Each is one
+  # call, so its lock expires sooner than a move's.
+  CLAUDE_ANSWERS = { "claude_advice" => Claude::Advisor, "claude_chat" => Claude::Chat }.freeze
+  # Who may hold the turn lock: a computer player making a move, or Claude answering.
+  TURN_HOLDERS = [ *COMPUTER_PLAYERS, *CLAUDE_ANSWERS.keys ].freeze
   SCORING_TIMEOUT = 1.minute
   # Between automatic computer moves, so a KataGo-vs-KataGo game can be followed.
   AUTOPLAY_PAUSE = 1.5.seconds
@@ -39,7 +41,7 @@ class Game < ApplicationRecord
   # How long a turn may hold the lock before it's treated as dead (e.g. the
   # server stopped mid-turn).
   def self.max_turn_duration(holder)
-    holder == "claude_advice" ? Claude::Advisor.max_duration : move_picker(holder).max_duration
+    (CLAUDE_ANSWERS[holder] || move_picker(holder)).max_duration
   end
 
   def move_picker_for(player)
@@ -175,7 +177,7 @@ class Game < ApplicationRecord
   end
 
   def thinking_player_name
-    Move::PLAYER_NAMES[thinking_player.delete_suffix("_advice")]
+    CLAUDE_ANSWERS.key?(thinking_player) ? "Claude" : Move::PLAYER_NAMES[thinking_player]
   end
 
   def request_move!(player, wait: 0.seconds)
@@ -235,6 +237,23 @@ class Game < ApplicationRecord
 
     claim_turn!("claude_advice")
     ClaudeAdviceJob.perform_later(self)
+  end
+
+  # The player's chat: posts their message and has Claude reply. Holds the
+  # turn lock like Ask Claude.
+  def chat!(body)
+    raise Go::IllegalMove, "the game is over" unless playing?
+    raise Go::IllegalMove, "#{thinking_player_name} is already thinking" if thinking?
+    # Not messages.build: a rejected message would stay in the association
+    # and fail the game's next save.
+    message = Message.new(game: self, role: "user", body: body.to_s.strip, move_number: moves.size)
+    message.validate!
+    ClaudeCall.check_rate_limit!
+
+    claim_turn!("claude_chat")
+    message.save!
+    ClaudeReplyJob.perform_later(message)
+    message
   end
 
   # The winning color once there's a result: by resignation or by the

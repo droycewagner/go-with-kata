@@ -7,7 +7,8 @@ article.chat
     - game.chat_entries.reverse_each do |entry|
       - if entry.is_a?(Message)
         .message id=dom_id(entry) class="message--#{entry.role}"
-          .message__meta
+          / The player's own messages are just their text, in a bubble.
+          .message__meta class=("visually-hidden" if entry.role == "user")
             strong = entry.author_name
             - if entry.move_number.positive?
               span.muted
@@ -32,3 +33,13 @@ article.chat
               = render "standing", standing: standing
           - if entry.comment.present?
             .message__body = plain_text(entry.comment)
+  - if game.playing?
+    / The field is permanent so a refresh (KataGo moving) doesn't wipe what's
+    / being typed; message-form clears it once a message is sent.
+    = form_with model: [ game, Message.new ], class: "chat__form",
+        data: { controller: "message-form", action: "turbo:submit-end->message-form#clear" } do |form|
+      fieldset role="group"
+        = form.text_field :body, id: "chat-message", placeholder: "Message Claude", required: true,
+            maxlength: Message::MAX_LENGTH, autocomplete: "off", aria: { label: "Message Claude" },
+            data: { turbo_permanent: true, message_form_target: "field" }
+        = form.button icon(:send), title: "Send", aria: { label: "Send" }, disabled: game.thinking?

@@ -14,6 +14,7 @@ case mode
 when "echo" then reply({ "args" => ARGV, "prompt" => prompt })
 when "move" then reply({ "move" => ENV.fetch("FAKE_CLAUDE_MOVE", "E5"), "comment" => "Center." })
 when "advice" then reply({ "reply" => "Take the center at E5." })
+when "chat" then reply({ "reply" => "The cut at D4 is the urgent point." })
 when "error"
   reply(nil, is_error: true, result: "API Error: 529 Overloaded")
   exit 1

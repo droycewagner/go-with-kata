@@ -358,6 +358,31 @@ class GameTest < ActiveSupport::TestCase
     assert_raises(Go::IllegalMove, match: /over/) { @game.request_advice! }
   end
 
+  test "a chat message is posted and locks the game while Claude replies" do
+    freeze_time do
+      message = nil
+      assert_enqueued_with(job: ClaudeReplyJob) { message = @game.chat!("  What now?  ") }
+
+      assert_equal [ "user", "What now?", 0 ], [ message.role, message.body, message.move_number ]
+      assert_equal [ "claude_chat", "Claude" ], [ @game.thinking_player, @game.thinking_player_name ]
+      assert_equal Time.current + Claude::Chat.max_duration, @game.wait_ends_at
+      assert_raises(Go::IllegalMove, match: /Claude is already thinking/) { @game.chat!("Hello?") }
+    end
+  end
+
+  test "a chat message isn't sent if it's blank, the game is over, or past the rate limit" do
+    assert_raises(ActiveRecord::RecordInvalid) { @game.chat!(" ") }
+    assert_not @game.thinking?
+
+    with_fake_claude("chat", max_calls_per_hour: 0) do
+      assert_raises(Claude::RateLimited) { @game.chat!("Hi") }
+    end
+
+    @game.update!(status: :finished)
+    assert_raises(Go::IllegalMove, match: /over/) { @game.chat!("Hi") }
+    assert_empty @game.messages
+  end
+
   test "the chat interleaves move comments and Claude's answers in game order" do
     @game.play!("E5", player: "katago", comment: "Even game.")
     @game.play!("C3", player: "katago", comment: "Still even.")

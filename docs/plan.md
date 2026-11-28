@@ -33,15 +33,16 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
 13. Human-like KataGo players (1d, 10k) from KataGo's human SL model.
 14. Renamed "Go with Kata" (`ApplicationHelper::APP_NAME`), with the Claude
     features to go behind a preference if the app is hosted.
+15. Player chat: the player's own messages, answered by Claude with the
+    position and the chat so far, rebuilt from the database for each reply.
 
 ## Next
 
-1. **Player chat.** A form for the player's own messages, answered by
-   Claude with a session per game. Decide between one long-lived `claude`
-   process (`--input-format stream-json`, ~1s replies, but idle shutdown and
-   lost on restart) and rebuilding the conversation from the database each
-   time. Each message carries the current position; "Ask Claude" could go
-   through the same session.
+1. **Move navigation / undo** (see Later for the known issues it exposes).
+2. **Chat follow-ups**: measure how much history to send (capped at 20
+   messages for now); allow chatting about a finished game; consider
+   streaming replies (~12–15s each today) or a long-lived `claude` process
+   (`--input-format stream-json`, ~1s replies) if the wait bothers.
 
 ## Later (unordered)
 

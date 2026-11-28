@@ -56,8 +56,10 @@ Update this file and `CLAUDE.local.md` as part of the work, not afterwards:
   color, 9×9 or 13×13, handicap, komi); KataGo can play either color or both,
   at full strength or as a human-like 1d or 10k, switchable during the game
   from the player cards; players can resign.
-- Next, in order: the player's own chat messages with a Claude session per
-  game; move navigation / undo.
+  The player can also chat with Claude about the game (a form under the
+  chat).
+- Next, in order: move navigation / undo; chat follow-ups (history size,
+  chatting after the game, faster replies).
 - See `docs/plan.md` for the longer roadmap.
 
 ## Stack and commands
@@ -160,6 +162,19 @@ process), Minitest.
   Switching a color back to "You" stops autoplay after the move in progress.
   Players can't change once the game is over (the finished scoreboard shows
   who played).
+- **Player chat**: `Game#chat!` posts a `Message` (role `user`), claims the
+  turn lock as `claude_chat` (Ask Claude's is `claude_advice`; both are in
+  `Game::CLAUDE_ANSWERS` and expire after one Claude call), and queues
+  `ClaudeReplyJob` → `Claude::Chat`. The reply is marked `"kind" => "chat"`
+  and `"reply_to"` (the message's id, so a rerun doesn't pay twice), and
+  carries `katago_moves` like Ask Claude's, so they become inline buttons.
+  `Claude::Conversation` puts the chat so far (the player's messages and
+  Claude's answers, the last 20, an arbitrary cap) into both chat and Ask
+  Claude prompts. The form shows only while playing (the lock requires it).
+  Its field is `data-turbo-permanent` so a refresh doesn't wipe what's being
+  typed, and the `message-form` controller clears it after sending; Send (an
+  arrow icon from `ApplicationHelper#icon`) is disabled while anyone holds
+  the turn. The player's messages are right-aligned tinted bubbles.
 - **Resign**: `Game#resign!` for the human's color (the color to move if
   both are human); `games.resigned_by` keeps a resigned game out of
   `scoreable?`, and the games list shows `B+R`/`W+R`.
@@ -253,11 +268,14 @@ process), Minitest.
   call titling the session (`generate_session_title`). `--effort low`
   (`CLAUDE_EFFORT=low`) saved about 1s per move and still picked KataGo's #1.
   `claude_calls.api_duration_ms` records the API's share.
-- **One long-lived `claude` process would be one growing conversation**
-  (`--input-format stream-json` keeps context between messages: it recalled
-  an earlier message, and turns took ~1s with the history cached). That
-  doesn't fit stateless move prompts, but a session per game could suit the
-  chat panel.
+- **The chat's "session" is rebuilt from the database for every reply**,
+  not one long-lived `claude` process per game. A process
+  (`--input-format stream-json`) keeps context between messages and answered
+  in ~1s with the history cached, but would need idle shutdown, loses the
+  conversation on restart, and lets context drift from what the database
+  says. Rebuilding is slower (a real reply took ~12s of Claude time, ~15s
+  from Send) but stateless like every other prompt. Revisit if the wait
+  bothers.
 - **Illegal Claude moves**: sent back with the reason, 3 attempts in all, then
   the turn fails with a message. Claude never passes unless it chose to: an
   automatic pass could end the game. Transport errors (overloaded, timeout)
@@ -330,6 +348,9 @@ process), Minitest.
   simple ko, so two KataGos could in principle repeat a triple ko forever;
   real games are far shorter. In a quick test KataGo-vs-KataGo ran at about
   one move per 2s (the 1.5s pause plus the search).
+- **The spinner under the buttons is `aria-hidden`, not `aria-busy`** (the
+  always-present status line announces turns), so its CSS selects
+  `.thinking`, not `[aria-busy]`; keying it on `aria-busy` once hid it.
 - **Refresh morphing is set with `turbo_refresh_method_tag` /
   `turbo_refresh_scroll_tag` in the layout, not `turbo_refreshes_with`.** The
   latter adds to `content_for(:head)`, and our layout called it after

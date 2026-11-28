@@ -1,10 +1,11 @@
 class Message < ApplicationRecord
   AUTHORS = { "user" => "You", "claude" => "Claude", "katago" => "KataGo" }.freeze
+  MAX_LENGTH = 2000
 
   belongs_to :game, touch: true
 
   validates :role, inclusion: { in: AUTHORS.keys }
-  validates :body, presence: true
+  validates :body, presence: true, length: { maximum: MAX_LENGTH }
 
   def author_name = AUTHORS.fetch(role)
 
