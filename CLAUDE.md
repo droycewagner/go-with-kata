@@ -12,7 +12,7 @@ program.
   commands (status, diff, log, show, blame, …) are allowed; anything that
   writes history or the working tree (commit, push, merge, rebase, reset,
   stash, checkout, …) is denied, other git commands ask first, and `gh` is
-  denied. See `.claude/settings.json`.
+  denied. See `.claude/settings.json` (local, not committed).
 - The owner is an experienced Rails developer. Prefer plain Rails 8
   conventions and defaults over cleverness; keep code easy to read. Explain
   anything that departs from standard Rails.

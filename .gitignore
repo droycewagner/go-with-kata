@@ -36,6 +36,6 @@
 # macOS
 .DS_Store
 
-# Personal Claude Code files (shared ones are CLAUDE.md and .claude/settings.json)
-/.claude/settings.local.json
+# Claude Code: the project settings stay on this machine; CLAUDE.md is shared.
+/.claude/
 CLAUDE.local.md
