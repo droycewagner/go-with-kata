@@ -26,6 +26,34 @@ class Claude::CliTest < ActiveSupport::TestCase
     assert_includes args, "--no-session-persistence"
   end
 
+  test "streams plain text, yielding the reply so far, and logs the call" do
+    seen = []
+    text = with_fake_claude("chat") do
+      Claude::Cli.new.stream("Hi", system_prompt: "Chat.", purpose: "chat") { seen << it.dup }
+    end
+
+    assert_equal [ "The cut at D4", "The cut at D4 is the urgent point." ], seen
+    assert_equal "The cut at D4 is the urgent point.", text
+    assert_equal [ "chat", 0.0123, nil ], [ ClaudeCall.last.purpose, ClaudeCall.last.cost_usd, ClaudeCall.last.error ]
+  end
+
+  test "streaming asks for stream-json without a schema, at the effort given" do
+    text = with_fake_claude("echo", effort: nil) do
+      Claude::Cli.new.stream("Hi", system_prompt: "Chat.", purpose: "chat", effort: "low") { }
+    end
+    args = JSON.parse(text)["args"]
+
+    assert_equal [ "stream-json", "low" ], [ args[args.index("--output-format") + 1], args[args.index("--effort") + 1] ]
+    assert_not_includes args, "--json-schema"
+  end
+
+  test "a stream that fails partway raises the CLI's message" do
+    error = assert_raises(Claude::Failed) do
+      with_fake_claude("chat_broken") { Claude::Cli.new.stream("Hi", system_prompt: "Chat.", purpose: "chat") { } }
+    end
+    assert_equal "API Error: 500 Internal server error", error.message
+  end
+
   test "raises the CLI's message when it reports an error" do
     error = assert_raises(Claude::Failed) { with_fake_claude("error") { call_cli } }
 

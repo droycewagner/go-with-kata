@@ -1,6 +1,7 @@
 / KataGo's candidates for the player who was to move. While the position is
-/ unchanged each move is a button that plays it, like clicking the board.
-- playable = message.current? && game.human_to_play? && !game.thinking?
+/ unchanged each move is a button that plays it, like clicking the board
+/ (disabled while a turn is under way, as in Claude's answers).
+- playable = message.current? && game.human_to_play?
 - color = message.data["color"]
 table.candidates.striped
   thead
@@ -14,7 +15,7 @@ table.candidates.striped
       tr
         td
           - if playable
-            = button_to game_moves_path(game), params: { coordinate: candidate["move"] },
+            = button_to game_moves_path(game), params: { coordinate: candidate["move"] }, disabled: game.thinking?,
                 class: "candidate outline", title: "Play #{candidate["move"]} for #{color}" do
               => candidate["move"]
               = stone_icon(color)

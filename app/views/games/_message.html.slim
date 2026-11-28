@@ -1,0 +1,12 @@
+.message id=dom_id(message) class="message--#{message.role}"
+  / The player's own messages are just their text, in a bubble.
+  .message__meta class=("visually-hidden" if message.role == "user")
+    strong = message.author_name
+    - if message.move_number.positive?
+      span.muted
+        |  · after move #{message.move_number}
+        =< stone_icon(game.color_of_move(message.move_number))
+  - if message.candidates.any?
+    = render "candidates", game: game, message: message
+  - else
+    .message__body = message_body_with_moves(message, game)

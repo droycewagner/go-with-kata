@@ -49,6 +49,15 @@ class MessageBodyTest < ActionView::TestCase
     assert_includes html, "Play C3 &lt;b&gt;now&lt;/b&gt;; x&lt;y and &lt;D4&gt; here"
   end
 
+  test "while a turn is under way, as when Claude is still writing, the buttons show but are disabled" do
+    message = answer("Play C3.")
+    @game.chat!("And now?") # Claude holds the turn while it replies
+
+    buttons = Nokogiri::HTML(message_body_with_moves(message, @game)).css("button.inline-move")
+    assert_equal [ "C3" ], buttons.map { |b| b.text.strip }
+    assert buttons.all? { |b| b.has_attribute?("disabled") }
+  end
+
   test "no move buttons while it's KataGo's turn" do
     @game.update!(white_player: "katago")
 

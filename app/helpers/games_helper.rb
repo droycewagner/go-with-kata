@@ -80,15 +80,17 @@ module GamesHelper
 
   # Claude's answer as paragraphs, with each of KataGo's suggested moves it
   # mentions as a button that plays it, while the position is unchanged.
+  # While a turn is under way (including Claude writing this answer) the
+  # buttons show but are disabled, so they don't pop in when it ends.
   def message_body_with_moves(message, game)
-    moves = message.current? && game.human_to_play? && !game.thinking? ? message.katago_moves : []
+    moves = message.current? && game.human_to_play? ? message.katago_moves : []
     return plain_text(message.body) if moves.empty?
 
     color = message.data["color"]
     html = message.body.split(/(#{COORDINATE})/o).map do |piece|
       next ERB::Util.html_escape(piece) unless moves.include?(piece)
 
-      button_to game_moves_path(game), params: { coordinate: piece },
+      button_to game_moves_path(game), params: { coordinate: piece }, disabled: game.thinking?,
         class: "inline-move outline", title: "Play #{piece} for #{color}" do
         safe_join([ piece, " ", stone_icon(color) ])
       end

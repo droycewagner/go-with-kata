@@ -47,6 +47,7 @@ Environment variables override the main ones:
 |---|---|---|
 | `CLAUDE_MODEL` | `opus` | Model alias or ID passed to `claude --model` |
 | `CLAUDE_EFFORT` | (CLI default) | Effort for `claude --effort`, e.g. `low` (faster) |
+| `CLAUDE_CHAT_EFFORT` | `low` | Effort for chat replies (blank for the CLI default) |
 | `CLAUDE_COMMAND` | `claude` | Path to the Claude Code CLI |
 | `KATAGO_MODEL` | newest `/opt/homebrew/share/katago/kata1-*.bin.gz` | KataGo network file |
 | `KATAGO_COMMAND` | `katago` | Path to KataGo |

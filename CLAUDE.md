@@ -59,7 +59,7 @@ Update this file and `CLAUDE.local.md` as part of the work, not afterwards:
   The player can also chat with Claude about the game (a form under the
   chat).
 - Next, in order: move navigation / undo; chat follow-ups (history size,
-  chatting after the game, faster replies).
+  chatting after the game).
 - See `docs/plan.md` for the longer roadmap.
 
 ## Stack and commands
@@ -172,9 +172,21 @@ process), Minitest.
   Claude's answers, the last 20, an arbitrary cap) into both chat and Ask
   Claude prompts. The form shows only while playing (the lock requires it).
   Its field is `data-turbo-permanent` so a refresh doesn't wipe what's being
-  typed, and the `message-form` controller clears it after sending; Send (an
-  arrow icon from `ApplicationHelper#icon`) is disabled while anyone holds
-  the turn. The player's messages are right-aligned tinted bubbles.
+  typed; the `message-form` controller clears it after sending and ignores
+  an empty send (no `required`: the browser's "Please fill out this field"
+  was unwelcome). Send (an arrow icon from `ApplicationHelper#icon`) is
+  disabled while anyone holds the turn. The player's messages are tinted
+  bubbles with no name line (it's visually hidden, for screen readers).
+- **Chat replies stream in.** `Claude::Cli#stream` runs the CLI with
+  `--output-format stream-json --include-partial-messages` and no schema
+  (a plain-text reply needs none), yielding the text as it arrives
+  (`Subprocess.run` takes a block for lines). `Claude::Chat` creates the
+  reply at the first text (which touches the game, so pages refresh and
+  show it), then every 0.2s writes the body with `update_columns` and
+  broadcasts a replace of just that message (`Message#broadcast_body`,
+  partial `games/_message`) rather than refreshing the page. A reply that
+  fails partway is deleted. The CLI's `result` event isn't its last line (a
+  session event follows), so it's found by type.
 - **Resign**: `Game#resign!` for the human's color (the color to move if
   both are human); `games.resigned_by` keeps a resigned game out of
   `scoreable?`, and the games list shows `B+R`/`W+R`.
@@ -189,7 +201,10 @@ process), Minitest.
   `Claude::Advisor`, which posts a `Message` (role `claude`, with the move
   number it refers to, and in `data` the KataGo moves Claude was shown).
   While the position is unchanged, those moves are inline buttons in the
-  answer (`message_body_with_moves`); other coordinates stay text. Claude
+  answer (`message_body_with_moves`); other coordinates stay text. While
+  a turn is under way (Claude still writing, KataGo moving) they, and Ask
+  KataGo's candidate buttons, show disabled rather than turning into text,
+  so a streaming reply has its buttons from the start. Claude
   answers once per position (`Game#claude_advice_entry`; the button disables
   and the Advisor won't call Claude again). Answers are marked
   `"kind" => "advice"` in `data` (`Message#advice?`), so Claude's chat
@@ -237,8 +252,9 @@ process), Minitest.
   switching to an API key and the `anthropic` gem later is a one-file change.
 - **Claude is locked down per call**: `--tools ""`, no MCP or slash commands,
   no session persistence, run from `tmp/claude/` so it never sees this repo.
-  The reply format is enforced with `--json-schema` (checked by the CLI)
-  rather than a custom tool.
+  Structured replies (moves, Ask Claude) are enforced with `--json-schema`
+  (checked by the CLI) rather than a custom tool; chat replies are plain
+  text so they can stream.
 - **Prompts are rebuilt from the database each time** instead of resuming a
   CLI session, so we control exactly what Claude sees. This is the basis for
   adding game context and past games later.
@@ -274,8 +290,14 @@ process), Minitest.
   in ~1s with the history cached, but would need idle shutdown, loses the
   conversation on restart, and lets context drift from what the database
   says. Rebuilding is slower (a real reply took ~12s of Claude time, ~15s
-  from Send) but stateless like every other prompt. Revisit if the wait
-  bothers.
+  from Send) but stateless like every other prompt.
+- **Chat replies use low effort and stream** (`CLAUDE_CHAT_EFFORT`, default
+  `low`). Measured on 3 questions: Opus at default effort spent 12–16s
+  thinking before writing anything and 18–25s in all; at low effort 6–10s
+  and 15–18s, with answers that read as well; Sonnet was erratic (5–20s) and
+  made color and sequence mistakes. Writing runs ~25–30 words/s, so the
+  prompt asks for under 100 words. With low effort, the length limit, and
+  streaming, an easy question showed its first words ~2.3s after Send.
 - **Illegal Claude moves**: sent back with the reason, 3 attempts in all, then
   the turn fails with a message. Claude never passes unless it chose to: an
   automatic pass could end the game. Transport errors (overloaded, timeout)

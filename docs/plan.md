@@ -34,15 +34,15 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
 14. Renamed "Go with Kata" (`ApplicationHelper::APP_NAME`), with the Claude
     features to go behind a preference if the app is hosted.
 15. Player chat: the player's own messages, answered by Claude with the
-    position and the chat so far, rebuilt from the database for each reply.
+    position and the chat so far, rebuilt from the database for each reply;
+    replies stream in, at low effort.
 
 ## Next
 
 1. **Move navigation / undo** (see Later for the known issues it exposes).
 2. **Chat follow-ups**: measure how much history to send (capped at 20
-   messages for now); allow chatting about a finished game; consider
-   streaming replies (~12–15s each today) or a long-lived `claude` process
-   (`--input-format stream-json`, ~1s replies) if the wait bothers.
+   messages for now); allow chatting about a finished game; maybe low
+   effort and streaming for Ask Claude too (unmeasured there).
 
 ## Later (unordered)
 
@@ -79,6 +79,5 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
   their extra strength shows; they're ~2–4× slower than b18
 - SGF export/import; including past games in Claude's context
 - Undo; 19×19 in the UI (the board needs layout work at that size)
-- Streaming chat replies (`claude -p --output-format stream-json`)
 - Switching Claude to an API key (`anthropic` gem) if the app is ever deployed
 - Nicer board (SVG, or a JS board like WGo.js/Shudan via Stimulus)

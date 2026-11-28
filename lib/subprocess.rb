@@ -1,7 +1,8 @@
 require "open3"
 
 # Runs a command with input on stdin and a time limit. Arguments are passed
-# straight to the process, never through a shell.
+# straight to the process, never through a shell. Given a block, it also
+# yields each line of output as it arrives, on the calling thread.
 module Subprocess
   class Timeout < StandardError; end
 
@@ -9,7 +10,8 @@ module Subprocess
 
   module_function
 
-  def run(args, input:, timeout:, chdir:)
+  def run(args, input:, timeout:, chdir:, &on_line)
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout.to_f
     Open3.popen3(*args, chdir: chdir.to_s, pgroup: true) do |stdin, stdout, stderr, wait|
       # Writing in a thread keeps the timeout in force even if the process
       # stops reading; a process that exits early just leaves input unread.
@@ -20,15 +22,28 @@ module Subprocess
       ensure
         stdin.close
       end
-      out = Thread.new { stdout.read }
+      lines = Queue.new
+      out = Thread.new do
+        stdout.each_line.with_object(+"") { |line, all| all << line; lines << line if on_line }
+      ensure
+        lines.close
+      end
       err = Thread.new { stderr.read }
 
-      unless wait.join(timeout)
+      give_up = lambda do
         kill(wait.pid)
         # Bounded: a grandchild that left the group could hold the pipes open.
         [ wait, writer, out, err ].each { |thread| thread.join(5) }
         raise Timeout, "no answer within #{timeout.inspect}"
       end
+
+      if on_line
+        while (line = lines.pop(timeout: [ deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC), 0 ].max))
+          on_line.call(line)
+        end
+        give_up.call unless lines.closed? && lines.empty?
+      end
+      give_up.call unless wait.join([ deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC), 0 ].max)
       writer.join
       Result.new(out.value, err.value, wait.value)
     end

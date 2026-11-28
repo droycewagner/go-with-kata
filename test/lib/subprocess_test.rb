@@ -21,4 +21,25 @@ class SubprocessTest < ActiveSupport::TestCase
       Subprocess.run(ruby("sleep 10"), input: "x" * 1_000_000, timeout: 0.5, chdir: Dir.tmpdir)
     end
   end
+
+  test "yields each line of output as it arrives" do
+    seen = []
+    code = "$stdout.sync = true; puts 'one'; sleep 0.3; puts 'two'"
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    result = Subprocess.run(ruby(code), input: "", timeout: 5, chdir: Dir.tmpdir) do |line|
+      seen << [ line, Process.clock_gettime(Process::CLOCK_MONOTONIC) - started ]
+    end
+
+    assert_equal [ "one\n", "two\n" ], seen.map(&:first)
+    assert_operator seen.first.last, :<, 0.25 # before the process finished
+    assert_equal "one\ntwo\n", result.stdout
+  end
+
+  test "times out while yielding lines" do
+    lines = []
+    assert_raises(Subprocess::Timeout) do
+      Subprocess.run(ruby("$stdout.sync = true; puts 'one'; sleep 10"), input: "", timeout: 0.5, chdir: Dir.tmpdir) { lines << it }
+    end
+    assert_equal [ "one\n" ], lines
+  end
 end

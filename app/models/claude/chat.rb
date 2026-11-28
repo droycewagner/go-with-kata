@@ -1,8 +1,11 @@
 module Claude
   # The player's chat: Claude answers a message the player wrote, seeing the
-  # current position and the conversation so far.
+  # current position and the conversation so far. The reply streams into the
+  # page as Claude writes it.
   class Chat
     MAX_LENGTH = 2000
+    # How often open pages get the reply so far.
+    STREAM_INTERVAL = 0.2
 
     # One Claude call, like Ask Claude's.
     def self.max_duration = Advisor.max_duration
@@ -14,11 +17,9 @@ module Claude
       it's about the position, be concrete: name groups, weaknesses, and moves
       with coordinates, and say how play might continue. Don't characterize
       how the game is going or offer encouragement unless asked. Cite KataGo's
-      numbers only when they bear on a point. Plain text; a few sentences
+      numbers only when they bear on a point. Plain text, under 100 words
       unless the player asks for more.
     TEXT
-
-    SCHEMA = Advisor::SCHEMA
 
     def initialize(game, cli: Cli.new, engine: KataGo::Engine.new)
       @game = game
@@ -31,11 +32,32 @@ module Claude
       return existing if existing # never pay for a duplicate
 
       position = Position.with_analysis(@game, engine: @engine)
-      reply = @cli.call(prompt(message, position), system_prompt: SYSTEM_PROMPT, schema: SCHEMA, purpose: "chat", game: @game)
+      data = { "kind" => "chat", "reply_to" => message.id, "color" => position.color, "katago_moves" => position.katago_moves }
+      reply = nil
+      shown_at = nil
 
-      @game.messages.create!(role: "claude", body: reply["reply"].to_s.strip.truncate(MAX_LENGTH),
-        move_number: @game.moves.size,
-        data: { "kind" => "chat", "reply_to" => message.id, "color" => position.color, "katago_moves" => position.katago_moves })
+      # Low effort: measured as good as the default for chat, and about twice
+      # as quick to start writing.
+      text = @cli.stream(prompt(message, position), system_prompt: SYSTEM_PROMPT, purpose: "chat", game: @game,
+          effort: Rails.configuration.x.claude.chat_effort!) do |so_far|
+        next if so_far.blank?
+
+        if reply.nil?
+          # Creating it touches the game, so open pages refresh and show it.
+          reply = @game.messages.create!(role: "claude", body: clean(so_far), move_number: @game.moves.size, data: data)
+        elsif shown_at.nil? || monotonic_now - shown_at >= STREAM_INTERVAL
+          reply.update_columns(body: clean(so_far)) # no touch, so no full-page refresh
+          reply.broadcast_body
+          shown_at = monotonic_now
+        end
+      end
+
+      reply ||= @game.messages.build(role: "claude", move_number: @game.moves.size, data: data)
+      reply.update!(body: clean(text))
+      reply
+    rescue StandardError
+      reply&.destroy # don't leave half an answer in the chat
+      raise
     end
 
     def prompt(message, position)
@@ -47,6 +69,10 @@ module Claude
     end
 
     private
+
+    def clean(text) = text.strip.truncate(MAX_LENGTH)
+
+    def monotonic_now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
     def player_note
       humans = %w[black white].select { |color| @game.player_for(color) == "human" }

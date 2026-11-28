@@ -19,6 +19,11 @@ class Message < ApplicationRecord
   # The moves KataGo suggested when Claude answered (Claude saw them).
   def katago_moves = Array(data&.dig("katago_moves"))
 
+  # Replaces it on open pages, as Claude's reply streams in.
+  def broadcast_body
+    broadcast_replace_to game, partial: "games/message", locals: { message: self, game: game }
+  end
+
   # Whether its suggestions still apply to the game's current position.
   def current? = game.playing? && move_number == game.moves.size
 end

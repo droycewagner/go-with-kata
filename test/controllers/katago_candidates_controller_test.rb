@@ -41,6 +41,14 @@ class KatagoCandidatesControllerTest < ActionDispatch::IntegrationTest
     assert_select ".chat .candidates button.candidate", 0
   end
 
+  test "candidates are disabled while Claude replies" do
+    ask_katago
+    @game.chat!("Which one?")
+    get game_path(@game)
+
+    assert_select ".chat .candidates button.candidate[disabled]", 2
+  end
+
   test "candidates aren't playable on KataGo's turn" do
     ask_katago
     @game.update_columns(white_player: "katago") # e.g. after KataGo's turn failed

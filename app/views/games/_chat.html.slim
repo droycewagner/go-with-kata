@@ -6,18 +6,7 @@ article.chat
   #chat-log.chat__log data-controller="chat" data-chat-latest-message-value=game.messages.last&.id data-action="scroll->chat#save turbo:before-render@document->chat#save turbo:render@document->chat#restore"
     - game.chat_entries.reverse_each do |entry|
       - if entry.is_a?(Message)
-        .message id=dom_id(entry) class="message--#{entry.role}"
-          / The player's own messages are just their text, in a bubble.
-          .message__meta class=("visually-hidden" if entry.role == "user")
-            strong = entry.author_name
-            - if entry.move_number.positive?
-              span.muted
-                |  · after move #{entry.move_number}
-                =< stone_icon(game.color_of_move(entry.move_number))
-          - if entry.candidates.any?
-            = render "candidates", game: game, message: entry
-          - else
-            .message__body = message_body_with_moves(entry, game)
+        = render "message", message: entry, game: game
       - else
         .message id=dom_id(entry) class="message--#{entry.player}"
           - standing = entry.standing
@@ -37,9 +26,9 @@ article.chat
     / The field is permanent so a refresh (KataGo moving) doesn't wipe what's
     / being typed; message-form clears it once a message is sent.
     = form_with model: [ game, Message.new ], class: "chat__form",
-        data: { controller: "message-form", action: "turbo:submit-end->message-form#clear" } do |form|
+        data: { controller: "message-form", action: "submit->message-form#skipIfBlank turbo:submit-end->message-form#clear" } do |form|
       fieldset role="group"
-        = form.text_field :body, id: "chat-message", placeholder: "Message Claude", required: true,
+        = form.text_field :body, id: "chat-message", placeholder: "Message Claude",
             maxlength: Message::MAX_LENGTH, autocomplete: "off", aria: { label: "Message Claude" },
             data: { turbo_permanent: true, message_form_target: "field" }
         = form.button icon(:send), title: "Send", aria: { label: "Send" }, disabled: game.thinking?
