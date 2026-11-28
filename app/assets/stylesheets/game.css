@@ -75,7 +75,7 @@
 form.button_to { margin: 0; }
 form.button_to button { width: auto; margin-bottom: 0; }
 
-:is(.actions, .board-actions) button { padding: 0.35rem 0.7rem; } /* the three under the chat fit beside a 9×9 board at 1100px */
+:is(.actions, .board-actions) :is(button, [role="button"]) { padding: 0.35rem 0.7rem; } /* the three under the chat fit beside a 9×9 board at 1100px */
 
 /* Outline buttons fill in on hover (Pico only darkens the outline). This has
    to out-rank Pico's own hover rule, which includes an [aria-current] test. */
@@ -84,7 +84,7 @@ form.button_to button { width: auto; margin-bottom: 0; }
   --pico-border-color: var(--pico-primary-background);
   --pico-color: var(--pico-primary-inverse);
 }
-:is(.actions, .board-actions) button.secondary.outline:not(:disabled):is(:hover, :focus-visible) {
+:is(.actions, .board-actions) :is(button, [role="button"]).secondary.outline:not(:disabled):is(:hover, :focus-visible) {
   --pico-background-color: var(--pico-secondary-background);
   --pico-border-color: var(--pico-secondary-background);
   --pico-color: var(--pico-secondary-inverse);
@@ -219,6 +219,7 @@ form.button_to button { width: auto; margin-bottom: 0; }
 
 .actions, .board-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .actions .thinking { margin-left: 0.25rem; }
+.board-actions .export { margin-left: auto; } /* the row's right end, under the board's corner */
 
 /* Our own spinner in place of Pico's faint aria-busy icon. The one under the
    buttons is aria-hidden (the status line announces turns), not aria-busy. */

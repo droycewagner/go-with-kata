@@ -21,7 +21,14 @@ class GamesController < ApplicationController
 
   def show
     @game = Game.includes(:moves).find(params[:id])
-    @board = @game.board
+
+    respond_to do |format|
+      format.html { @board = @game.board }
+      format.sgf do
+        sgf = Sgf.new(@game)
+        send_data sgf.to_s, filename: sgf.filename, type: :sgf
+      end
+    end
   end
 
   # Who plays each color; KataGo takes over at once if it's its turn.

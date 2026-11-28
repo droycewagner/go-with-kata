@@ -36,6 +36,7 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
 15. Player chat: the player's own messages, answered by Claude with the
     position and the chat so far, rebuilt from the database for each reply;
     replies stream in, at low effort.
+16. Export: the game as SGF, with evaluations and the chat as comments.
 
 ## Next
 
@@ -77,7 +78,7 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
 - Hints and an evaluation bar for the human player (KataGo)
 - Stronger networks (kata1 b28c512 / b40c768) for 13×13 and 19×19, where
   their extra strength shows; they're ~2–4× slower than b18
-- SGF export/import; including past games in Claude's context
+- SGF import (export is done); including past games in Claude's context
 - Undo; 19×19 in the UI (the board needs layout work at that size)
 - Switching Claude to an API key (`anthropic` gem) if the app is ever deployed
 - Nicer board (SVG, or a JS board like WGo.js/Shudan via Stimulus)

@@ -15,15 +15,18 @@ main.game.container
     = render "status", game: @game, board: @board
     = render "chat", game: @game
 
-  - if @game.playing?
-    .board-actions
+  .board-actions
+    - if @game.playing?
       = button_to "Pass", game_moves_path(@game), params: { coordinate: "pass" },
           class: "secondary outline", disabled: @game.thinking? || !@game.human_to_play?
       - if (color = @game.resigning_color)
         = button_to "Resign", game_resignation_path(@game), class: "secondary outline",
             title: "#{color.capitalize} resigns", disabled: @game.thinking?,
             form: { data: { turbo_confirm: "Resign as #{color}?" } }
+    = link_to "Export", game_path(@game, format: :sgf), role: "button", class: "secondary outline export",
+        title: "Download the game as SGF"
 
+  - if @game.playing?
     .actions
       = button_to "KataGo's move", game_computer_moves_path(@game), params: { player: @game.katago_to_move },
           class: "outline", disabled: @game.thinking?

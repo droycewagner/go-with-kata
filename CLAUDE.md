@@ -187,6 +187,13 @@ process), Minitest.
   partial `games/_message`) rather than refreshing the page. A reply that
   fails partway is deleted. The CLI's `result` event isn't its last line (a
   session event follows), so it's found by type.
+- **Export** (under the board's right corner, during and after the game)
+  downloads the game as SGF: `games#show` in the `sgf` format (MIME type
+  registered in `config/initializers/mime_types.rb`), built by `Sgf`. SGF
+  points count rows from the top, unlike GTP. Handicap stones are `AB` in
+  the root; KataGo's evaluations and chat messages become `C` comments on
+  the move they follow (move 0's on the root). Checked by loading an
+  export into GNU Go, which drew the same board.
 - **Resign**: `Game#resign!` for the human's color (the color to move if
   both are human); `games.resigned_by` keeps a resigned game out of
   `scoreable?`, and the games list shows `B+R`/`W+R`.

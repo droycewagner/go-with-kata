@@ -281,4 +281,21 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     assert_select "title", "Game #{game.id} · Go with Kata"
     assert_select "header.topbar .brand", /Go with Kata/
   end
+
+  test "Export downloads the game as SGF, during and after the game" do
+    game = Game.create!
+    game.play!("E5")
+    get game_path(game)
+    assert_select ".board-actions a.export[href=?]", game_path(game, format: :sgf)
+
+    get game_path(game, format: :sgf)
+    assert_equal "application/x-go-sgf", response.media_type
+    assert_equal %(attachment; filename="game-#{game.id}.sgf"; filename*=UTF-8''game-#{game.id}.sgf), response.headers["Content-Disposition"]
+    assert_includes response.body, ";B[ee])"
+
+    game.update!(status: :finished, resigned_by: "white", result: "Black wins by resignation")
+    get game_path(game)
+    assert_select ".board-actions a.export"
+    assert_select ".board-actions form", 0
+  end
 end
