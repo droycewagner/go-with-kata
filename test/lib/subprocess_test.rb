@@ -24,14 +24,16 @@ class SubprocessTest < ActiveSupport::TestCase
 
   test "yields each line of output as it arrives" do
     seen = []
-    code = "$stdout.sync = true; puts 'one'; sleep 0.3; puts 'two'"
-    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    code = "$stdout.sync = true; puts 'one'; sleep 0.5; puts 'two'"
     result = Subprocess.run(ruby(code), input: "", timeout: 5, chdir: Dir.tmpdir) do |line|
-      seen << [ line, Process.clock_gettime(Process::CLOCK_MONOTONIC) - started ]
+      seen << [ line, Process.clock_gettime(Process::CLOCK_MONOTONIC) ]
     end
 
     assert_equal [ "one\n", "two\n" ], seen.map(&:first)
-    assert_operator seen.first.last, :<, 0.25 # before the process finished
+    # The first line came while the process was still running: lines held
+    # until it exited would arrive together. (Not timed from the start, which
+    # includes Ruby's startup: slower on CI.)
+    assert_operator seen.last.last - seen.first.last, :>, 0.3
     assert_equal "one\ntwo\n", result.stdout
   end
 

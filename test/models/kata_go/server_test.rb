@@ -5,6 +5,18 @@ class KataGo::ServerTest < ActiveSupport::TestCase
 
   def ask(*queries) = KataGo::Engine.new.answers(queries.presence || [ query ])
 
+  # Waits for a killed process to be gone (and reaped), however slow the machine.
+  def wait_until_gone(pid, timeout: 5)
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
+    loop do
+      Process.kill(0, pid)
+      flunk "process #{pid} is still running" if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+      sleep 0.02
+    end
+  rescue Errno::ESRCH
+    nil
+  end
+
   teardown { KataGo::Server.stop }
 
   test "keeps one process running across queries" do
@@ -17,7 +29,7 @@ class KataGo::ServerTest < ActiveSupport::TestCase
     with_fake_katago("best") do
       pid = ask.first["pid"]
       Process.kill("KILL", pid)
-      sleep 0.2
+      wait_until_gone(pid)
 
       assert_not_equal pid, ask.first["pid"]
     end
@@ -29,8 +41,7 @@ class KataGo::ServerTest < ActiveSupport::TestCase
       Rails.configuration.x.katago.command = [ RbConfig.ruby, Rails.root.join("test/support/fake_katago.rb").to_s, "score" ]
 
       assert ask.first.key?("ownership")
-      sleep 0.2
-      assert_raises(Errno::ESRCH) { Process.kill(0, old_pid) }
+      wait_until_gone(old_pid) # fails if the old process is never stopped
     end
   end
 
