@@ -91,9 +91,10 @@ class Game < ApplicationRecord
 
   # KataGo's analysis of the current position. It's saved with the move count
   # it belongs to, so "Ask Claude" and "KataGo's move" on the same position
-  # share one search (and KataGo plays the move Claude was shown).
-  def katago_analysis(engine: KataGo::Engine.new)
-    visits = Rails.configuration.x.katago.max_visits!
+  # share one search (and KataGo plays the move Claude was shown). A saved
+  # search with at least the visits asked for will do: KataGo's move (fewer
+  # visits) reuses the analysis's search, not the other way round.
+  def katago_analysis(engine: KataGo::Engine.new, visits: analysis_visits)
     saved = analysis
     if saved && saved["move_number"] == moves.size && saved["visits"] >= visits
       return saved["answer"]
@@ -102,6 +103,12 @@ class Game < ApplicationRecord
     answer = engine.analyze(self, max_visits: visits)
     update_columns(analysis: { "move_number" => moves.size, "visits" => visits, "answer" => answer })
     answer
+  end
+
+  # Visits for the analysis shown to the player and Claude (more on big
+  # boards, where 100 spread too thin across the candidates).
+  def analysis_visits
+    Rails.configuration.x.katago.analysis_visits!.fetch(board_size)
   end
 
   # "Ask KataGo": its top candidates for the player to move, posted to the

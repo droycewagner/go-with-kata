@@ -39,6 +39,9 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
 16. Export: the game as SGF, with evaluations and the chat as comments.
 17. Playback (|< < > >| and the arrow keys): view any earlier position,
     during or after the game, without changing it. No undo (decided).
+18. 19×19: offered in the New game form; 400-visit analysis on that size;
+    tap to pick, tap again to play on touch screens; Claude's prompt lists
+    the last 30 moves.
 
 ## Next
 
@@ -73,6 +76,5 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
 - Stronger networks (kata1 b28c512 / b40c768) for 13×13 and 19×19, where
   their extra strength shows; they're ~2–4× slower than b18
 - SGF import (export is done); including past games in Claude's context
-- 19×19 in the UI (the board needs layout work at that size)
 - Switching Claude to an API key (`anthropic` gem) if the app is ever deployed
 - Nicer board (SVG, or a JS board like WGo.js/Shudan via Stimulus)

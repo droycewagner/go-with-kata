@@ -25,7 +25,7 @@ module KataGo
     end
 
     def play!
-      analysis = @rank ? human_analysis : @game.katago_analysis(engine: @engine)
+      analysis = @rank ? human_analysis : @game.katago_analysis(engine: @engine, visits: Rails.configuration.x.katago.max_visits!)
       best = analysis.fetch("moveInfos").min_by { |info| info["order"] }
       raise Failed, "KataGo suggested no moves" unless best
 

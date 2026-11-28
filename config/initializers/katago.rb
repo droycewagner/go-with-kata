@@ -13,6 +13,10 @@ Rails.application.configure do
   end
   config.x.katago.config = Rails.root.join("config/katago/analysis.cfg").to_s
   config.x.katago.max_visits = 100      # per move: ~1s, still far beyond human strength on 9x9
+  # Ask KataGo and Claude's context, by board size. A 19x19 position has many
+  # good moves, so 100 visits leave the candidates after the first with only
+  # a few each; 400 take ~2.5s there.
+  config.x.katago.analysis_visits = { 9 => 100, 13 => 100, 19 => 400 }
   config.x.katago.scoring_visits = 400  # once per game, where accuracy matters more
   config.x.katago.timeout = 30.seconds
 end

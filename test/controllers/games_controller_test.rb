@@ -228,7 +228,9 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     assert_select ".player:not(.player--highlight)", /You\s*Resigned/
     assert_select "form[action=?]", game_score_path(game), 0
     get root_path
-    assert_select ".games td", /W\+R/
+    assert_select ".games td", /\+R/ do
+      assert_select ".stone--white[title=?]", "White wins"
+    end
   end
 
   test "pages ask Turbo to morph on refresh and keep the scroll position" do
@@ -333,5 +335,15 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     assert_select ".board .territory", 1
     get game_path(game, move: 0)
     assert_select ".board .territory", 0
+  end
+
+  test "the New game form offers every board size, and a 19x19 board has a touch-friendly board controller" do
+    get new_game_path
+    assert_equal %w[9×9 13×13 19×19], css_select("select[name='game[board_size]'] option").map(&:text).uniq
+
+    game = Game.create!(board_size: 19, handicap: 9, komi: 0.5)
+    get game_path(game)
+    assert_select ".board[data-controller=board] button.point[data-coordinate]", 361
+    assert_select ".board .stone--black", 9
   end
 end

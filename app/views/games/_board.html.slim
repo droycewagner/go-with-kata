@@ -6,7 +6,7 @@
 - territory = live ? territory_owners(game) : {}
 - dead = live ? Array(game.score&.dig("dead_stones")) : []
 
-.board style="--size: #{size}"
+.board style="--size: #{size}" data-controller="board" data-action="click->board#tap turbo:morph@document->board#restore"
   span
   - letters.each do |letter|
     span.label = letter
@@ -23,6 +23,7 @@
           class: point_classes(x, y, size),
           form_class: "point-form",
           title: coordinate,
+          data: { coordinate: coordinate },
           disabled: stone.present? || !live || !game.playing? || game.thinking? || !game.human_to_play? do
         - if stone
           span class=[ "stone", "stone--#{stone}", ("last-move" if coordinate == last), ("stone--dead" if dead.include?(coordinate)) ]

@@ -22,7 +22,7 @@ main.container
               td = game.moves_count
               td
                 - if result[:winner]
-                  => stone_icon(result[:winner])
+                  => stone_icon(result[:winner], label: "#{result[:winner].capitalize} wins")
                   = result[:text]
                 - else
                   span.muted = result[:text]

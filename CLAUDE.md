@@ -53,7 +53,7 @@ Update this file and `CLAUDE.local.md` as part of the work, not afterwards:
   comments appear in the chat. The game page has a scoreboard card (players,
   captures, komi, who's to move), a scrolling chat, and the board. The app is
   called "Go with Kata" for now (`ApplicationHelper::APP_NAME`). New games are set up in a dialog (who plays each
-  color, 9×9 or 13×13, handicap, komi); KataGo can play either color or both,
+  color, 9×9, 13×13 or 19×19, handicap, komi); KataGo can play either color or both,
   at full strength or as a human-like 1d or 10k, switchable during the game
   from the player cards; players can resign.
   The player can also chat with Claude about the game (a form under the
@@ -110,7 +110,11 @@ process), Minitest.
   arrive via `broadcasts_refreshes` on `Game`. Our own JavaScript is small
   Stimulus controllers: `theme` (the light/dark toggle), `refresh` (a stuck
   turn or count times out without a write, so nothing is broadcast, and the
-  page refreshes itself at `Game#wait_ends_at`) and `chat` (below).
+  page refreshes itself at `Game#wait_ends_at`), `chat` (below), and
+  `board`: on touch screens (`pointer: coarse`) a first tap only picks a
+  point (a translucent stone with a ring) and a second tap on it plays,
+  since a 19×19 board on a phone has ~18px points; a mouse plays at once.
+  The pick is kept in the controller and re-applied after refresh morphs.
   The human's own moves live with the board (click a point; Pass and Resign
   sit under the board, with playback and Export); KataGo's move and
   Ask Claude sit under the chat. The board and Pass are disabled while it's
@@ -212,7 +216,7 @@ process), Minitest.
   export into GNU Go, which drew the same board.
 - **Resign**: `Game#resign!` for the human's color (the color to move if
   both are human); `games.resigned_by` keeps a resigned game out of
-  `scoreable?`, and the games list shows `B+R`/`W+R`.
+  `scoreable?`, and the games list shows the winner's stone and `+R`.
 - **Ask KataGo**: `Game#post_katago_candidates!` posts a `Message` (role
   `katago`) with KataGo's top 5 candidates in `messages.data`, restated for
   the player to move by `KataGo::Candidates` (Claude's prompts use the same
@@ -236,7 +240,9 @@ process), Minitest.
   (as `claude_advice`, which expires after one Claude call rather than a
   move's three attempts) so the position can't change under the answer. `Claude::Position` builds the
   position description (board, moves, KataGo's candidates) shared by every
-  Claude prompt.
+  Claude prompt. It lists only the last 30 moves (with the total): the
+  diagram shows the whole position, and a 19×19 game's full list would add
+  thousands of tokens.
 - **Scoring**: two passes in a row set the game to `scoring` and queue
   `ScoreGameJob` → `KataGo::Scorer`. KataGo's ownership map decides which
   stones are dead; `Go::Score` counts under Japanese rules using
@@ -299,7 +305,17 @@ process), Minitest.
   "Ask Claude" followed by "KataGo's move" searches once, and KataGo plays the
   candidate Claude was shown (KataGo's nnRandomize could otherwise reorder
   close moves). It's a column, not Rails.cache, because the cache is off in
-  development by default.
+  development by default. Analysis for the player and Claude uses
+  `analysis_visits` by board size (400 on 19×19, 100 otherwise); KataGo's
+  own moves ask for `max_visits` (100), so they reuse a bigger saved search
+  but never stand in for one.
+- **19×19 costs no more KataGo time than 9×9** (measured: 100 visits
+  0.7–0.9s, 400 visits 2.5–2.9s, scoring 2–3s), probably because KataGo
+  evaluates at 19×19 whatever the board. 100 visits still play far beyond
+  human strength there, but spread too thin for the analysis's candidates
+  after the first, hence 400 for the analysis. The page renders in ~28ms
+  (361 one-button forms, 180KB). The human SL model was trained mostly on
+  19×19 human games, so the human-like players may imitate best there.
 - **Where a Claude move's ~3.5s goes** (measured): KataGo analysis ~0.3–0.7s,
   starting the `claude` CLI ~0.8s, then the API: ~2.4s to the first token
   (about 7k mostly uncached prompt tokens, including the CLI's own setup,

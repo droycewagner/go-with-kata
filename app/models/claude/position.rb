@@ -4,6 +4,9 @@ module Claude
   # only; left out if KataGo is unavailable).
   class Position
     KATAGO_CANDIDATES = 5
+    # The diagram shows the whole position; the list gives the recent play,
+    # and a 19x19 game's full list would add thousands of tokens.
+    RECENT_MOVES = 30
 
     def self.with_analysis(game, engine: KataGo::Engine.new)
       new(game, analysis: game.katago_analysis(engine: engine))
@@ -28,7 +31,7 @@ module Claude
       <<~TEXT
         Board: #{@game.board_size}x#{@game.board_size}. Japanese rules (territory scoring), komi #{@game.komi}.
         #{handicap_note}Captures so far: black #{board.captures[:black]}, white #{board.captures[:white]}.
-        Moves so far: #{move_list}
+        #{move_list}
 
         Current position (X = black, O = white):
         #{diagram(board)}
@@ -46,9 +49,14 @@ module Claude
     end
 
     def move_list
-      return "none" if @game.moves.empty?
+      return "Moves so far: none" if @game.moves.empty?
 
-      @game.moves.map { |m| "#{m.number}. #{m.color} #{m.coordinate}" }.join(", ")
+      recent = @game.moves.last(RECENT_MOVES).map { |m| "#{m.number}. #{m.color} #{m.coordinate}" }.join(", ")
+      if @game.moves.size > RECENT_MOVES
+        "Moves so far: #{@game.moves.size}; the last #{RECENT_MOVES}: #{recent}"
+      else
+        "Moves so far: #{recent}"
+      end
     end
 
     def diagram(board)

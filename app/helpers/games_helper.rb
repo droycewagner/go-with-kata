@@ -57,11 +57,12 @@ module GamesHelper
     tag.span(class: "stone-icon stone--#{color}", role: "img", aria: { label: label }, title: label)
   end
 
-  # Standard Go notation for the games list: "B+1.5", "W+8", "W+R", "Draw".
+  # The games list's result, after the winner's stone as in the Game over
+  # card: "+1.5", "+R" (resignation), or "Draw".
   def short_result(game)
     winner = game.winner
     if winner
-      { text: "#{winner[0].upcase}+#{game.resigned_by ? "R" : format_points(game.winning_margin)}", winner: winner }
+      { text: "+#{game.resigned_by ? "R" : format_points(game.winning_margin)}", winner: winner }
     elsif game.score
       { text: "Draw", winner: nil }
     else

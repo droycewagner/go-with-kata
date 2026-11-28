@@ -334,6 +334,8 @@ p.thinking::before { margin-right: 0.5em; }
 
 .stone--ghost { opacity: 0; box-shadow: none; }
 .board .point:not(:disabled):hover .stone--ghost { opacity: 0.45; }
+/* Picked by a first tap on a touch screen; a second tap plays it. */
+.board .point--picked .stone--ghost { opacity: 0.7; outline: 2px solid var(--pico-primary); outline-offset: 1px; }
 
 /* Last move: a small ring in the opposite color. */
 .last-move::after {

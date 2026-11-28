@@ -5,10 +5,16 @@ class GameAnalysisTest < ActiveSupport::TestCase
   class CountingEngine
     attr_reader :searches
 
-    def initialize = @searches = 0
+    attr_reader :visits
 
-    def analyze(_game, **)
+    def initialize
+      @searches = 0
+      @visits = []
+    end
+
+    def analyze(_game, max_visits:, **)
       @searches += 1
+      @visits << max_visits
       { "rootInfo" => { "winrate" => 0.5, "scoreLead" => 0.0 },
         "moveInfos" => [ { "order" => 0, "move" => "C3", "winrate" => 0.5, "scoreLead" => 0.0, "visits" => 100, "pv" => %w[C3] } ] }
     end
@@ -45,5 +51,21 @@ class GameAnalysisTest < ActiveSupport::TestCase
 
     assert_equal 1, @engine.searches
     assert_equal Rails.configuration.x.katago.max_visits, @game.reload.analysis["visits"]
+  end
+
+  test "on 19x19 the analysis searches more, and KataGo's move reuses it" do
+    game = Game.create!(board_size: 19)
+    game.katago_analysis(engine: @engine)
+    KataGo::MovePicker.new(game.reload, engine: @engine).play!
+
+    assert_equal [ 400 ], @engine.visits
+  end
+
+  test "on 19x19 KataGo's move searches less, and the analysis then searches again" do
+    game = Game.create!(board_size: 19, black_player: "katago")
+    game.katago_analysis(engine: @engine, visits: Rails.configuration.x.katago.max_visits)
+    game.katago_analysis(engine: @engine)
+
+    assert_equal [ 100, 400 ], @engine.visits
   end
 end

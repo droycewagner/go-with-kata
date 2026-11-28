@@ -20,7 +20,7 @@
   .grid
     label
       | Board
-      = f.select :board_size, [ [ "9×9", 9 ], [ "13×13", 13 ] ]
+      = f.select :board_size, Game::BOARD_SIZES.map { |size| [ "#{size}×#{size}", size ] }
     label
       | Handicap
       = f.select :handicap, [ [ "None", 0 ], *Go::Handicap::COUNTS.map { |n| [ "#{n} stones", n ] } ]
