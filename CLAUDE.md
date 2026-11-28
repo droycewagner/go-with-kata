@@ -125,7 +125,9 @@ are Rails's defaults, kept for hosting later; nothing here uses them yet.
 - **Layout**: `.game` is a two-row grid (board | scoreboard and chat, then
   the buttons under each) and a size container: the board's cells come from
   its width (`cqi`) less the panel's minimum. The panel is as tall as the
-  board (`contain: size`). See the comments in `game.css`.
+  board (`contain: size`). Narrow screens stack scoreboard, board, buttons,
+  chat: the panel is `display: contents` there, so its two parts become grid
+  items. See the comments in `game.css`.
 - **Styling is Pico CSS** (v2), vendored in `vendor/stylesheets/` and linked
   before `game.css`, so markup stays mostly plain HTML. Use Pico's variables
   rather than hard-coded colors. Views are Slim: Slim adds no whitespace

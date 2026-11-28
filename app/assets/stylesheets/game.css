@@ -124,7 +124,7 @@ form.button_to button { width: auto; margin-bottom: 0; }
 /* Two rows: board | panel, then Pass | computer buttons. The panel is exactly
    as tall as the board (contain: size keeps the chat's content from growing
    the row), so the board and chat end together and the button rows line up.
-   Narrow screens stack board, Pass, panel, buttons. */
+   Narrow screens stack scoreboard, board, Pass, buttons, chat. */
 .game {
   container-type: inline-size; /* the board sizes itself from this width (cqi) */
   --panel-min: 21rem; /* fits both player cards with their switches */
@@ -141,9 +141,14 @@ form.button_to button { width: auto; margin-bottom: 0; }
 @media (max-width: 52rem) {
   .game {
     grid-template-columns: 1fr;
-    grid-template-areas: "board" "board-actions" "panel" "actions";
+    /* The scoreboard above the board, and the computer buttons right under
+       Pass, not below the whole chat. */
+    grid-template-areas: "status" "board" "board-actions" "actions" "chat";
   }
-  .game__panel { contain: none; }
+  /* The panel's parts (scoreboard and chat) become grid items themselves. */
+  .game__panel { display: contents; }
+  .status { grid-area: status; margin-bottom: 0; }
+  .chat { grid-area: chat; }
   .chat__log { max-height: 60vh; }
   .game .board { --room: calc(100cqi - 3rem); } /* stacked: the full width */
 }
