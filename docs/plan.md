@@ -57,6 +57,27 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
 
 ## Later (unordered)
 
+- **More from KataGo for Claude's prompts** (ownership is done; these are
+  the other gaps, best first):
+  - Scores for earlier moves, so "where did I go wrong?" gets facts instead
+    of an invented story (measured: asked for Black's biggest mistake in
+    game 28, Fable confidently named a move KataGo rated best; no Black
+    move lost more than 0.4 points). The clean way is probably to analyze
+    every position as it arises, in a job after each move, and store the
+    result on the move (`moves.evaluation`, as KataGo's own moves already
+    do). That gives every move a score (human-vs-human too), has the
+    analysis ready before Ask KataGo or Ask Claude is clicked, and feeds a
+    score graph under the board. KataGo's own turn already analyzes the
+    position after the human's move, so that search can be recorded rather
+    than repeated. Cost: one search per move (~0.3-1s, in the background).
+  - Numbers for moves the player mentions ("why not H6?"): the saved search
+    holds ~15 candidates, of which the prompt gets 5; others need a search
+    confined to that move (`allowMoves`).
+  - The opponent's best move (the same search with the other side to
+    move), for "what is White threatening?" questions.
+  - The human SL model's prediction for the player's rank ("most 10k
+    players would push here"), and longer continuations for reading.
+
 - **Hosting it** (to play from a phone or a friend's device). A bundle of
   questions to settle first:
   - Claude: the CLI runs on the owner's subscription, so it can't serve

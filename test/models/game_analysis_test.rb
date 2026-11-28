@@ -12,11 +12,12 @@ class GameAnalysisTest < ActiveSupport::TestCase
       @visits = []
     end
 
-    def analyze(_game, max_visits:, **)
+    def analyze(game, max_visits:, include_ownership: false, **)
       @searches += 1
       @visits << max_visits
       { "rootInfo" => { "winrate" => 0.5, "scoreLead" => 0.0 },
-        "moveInfos" => [ { "order" => 0, "move" => "C3", "winrate" => 0.5, "scoreLead" => 0.0, "visits" => 100, "pv" => %w[C3] } ] }
+        "moveInfos" => [ { "order" => 0, "move" => "C3", "winrate" => 0.5, "scoreLead" => 0.0, "visits" => 100, "pv" => %w[C3] } ],
+        "ownership" => (Array.new(game.board_size**2, 0.0) if include_ownership) }.compact
     end
   end
 
@@ -67,5 +68,14 @@ class GameAnalysisTest < ActiveSupport::TestCase
     game.katago_analysis(engine: @engine)
 
     assert_equal [ 100, 400 ], @engine.visits
+  end
+
+  test "the analysis includes KataGo's ownership estimate, and an old one without it is redone" do
+    @game.update_columns(analysis: { "move_number" => 0, "visits" => 400, "answer" => { "moveInfos" => [] } })
+
+    assert_equal 81, @game.katago_analysis(engine: @engine)["ownership"].size
+    assert_equal 1, @engine.searches
+    @game.katago_analysis(engine: @engine)
+    assert_equal 1, @engine.searches # saved, with ownership this time
   end
 end

@@ -84,11 +84,13 @@ class Game < ApplicationRecord
   # visits) reuses the analysis's search, not the other way round.
   def katago_analysis(engine: KataGo::Engine.new, visits: analysis_visits)
     saved = analysis
-    if saved && saved["move_number"] == moves.size && saved["visits"] >= visits
+    # (A search saved before analyses included ownership is redone.)
+    if saved && saved["move_number"] == moves.size && saved["visits"] >= visits && saved.dig("answer", "ownership")
       return saved["answer"]
     end
 
-    answer = engine.analyze(self, max_visits: visits)
+    # Ownership costs KataGo next to nothing and tells Claude what's alive.
+    answer = engine.analyze(self, max_visits: visits, include_ownership: true)
     update_columns(analysis: { "move_number" => moves.size, "visits" => visits, "answer" => answer })
     answer
   end

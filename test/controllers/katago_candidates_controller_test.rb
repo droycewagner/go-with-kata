@@ -60,9 +60,10 @@ class KatagoCandidatesControllerTest < ActionDispatch::IntegrationTest
     assert_select ".chat .candidates button.candidate", 0
   end
 
-    test "reuses the saved analysis for the position" do
+  test "reuses the saved analysis for the position" do
     @game.update_columns(analysis: { "move_number" => 1, "visits" => Rails.configuration.x.katago.max_visits,
-      "answer" => { "moveInfos" => [ { "order" => 0, "move" => "G7", "winrate" => 0.5, "scoreLead" => 0.0, "visits" => 9, "pv" => %w[G7] } ] } })
+      "answer" => { "moveInfos" => [ { "order" => 0, "move" => "G7", "winrate" => 0.5, "scoreLead" => 0.0, "visits" => 9, "pv" => %w[G7] } ],
+                    "ownership" => Array.new(81, 0.0) } })
     with_fake_katago("crash") { post game_katago_candidates_path(@game) }
 
     assert_equal "G7", @game.messages.last.candidates.first["move"]

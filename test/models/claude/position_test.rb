@@ -34,4 +34,23 @@ class Claude::PositionTest < ActiveSupport::TestCase
       "overall, win rate 30%, trails by 2 points. Its top candidates for black"
     assert_includes text, "1. E5: win rate 31%, trails by 1.8 points; likely continuation E5 C3 (106 visits)"
   end
+
+  test "shows KataGo's ownership estimate and the stones it expects to be captured" do
+    game = Game.create!
+    %w[E5 D5 pass F5].each { game.play!(it) } # white D5 and F5 flank black E5
+    # Black owns the bottom half and the D5 stone's point; white the top half.
+    values = Array.new(81) { |i| i < 36 ? -0.9 : 0.9 }
+    values[4 * 9 + 3] = 0.8  # D5: white's stone on black's point
+    values[4 * 9 + 5] = -0.3 # F5: leaning white
+    values[4 * 9 + 6] = 0.1  # G5: undecided
+    text = Claude::Position.new(game, analysis: { "ownership" => values }).to_s
+
+    assert_includes text, "KataGo's estimate of who will own each point at the end, assuming good play from here with black to move"
+    assert_includes text, " 6 W W W W W W W W W\n 5 B B B B B w . B B\n"
+    assert_includes text, "Stones KataGo expects to be captured: white D5.\n"
+  end
+
+  test "leaves out the ownership estimate without one" do
+    assert_not_includes Claude::Position.new(Game.create!, analysis: { "moveInfos" => [] }).to_s, "own each point"
+  end
 end

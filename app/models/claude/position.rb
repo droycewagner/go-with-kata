@@ -35,7 +35,7 @@ module Claude
 
         Current position (X = black, O = white):
         #{diagram(board)}
-        #{katago_notes}
+        #{ownership_notes(board)}#{katago_notes}
       TEXT
     end
 
@@ -59,12 +59,40 @@ module Claude
       end
     end
 
-    def diagram(board)
-      letters = Go::Coordinate::LETTERS.first(board.size).join(" ")
-      rows = board.to_s.lines.each_with_index.map do |line, i|
-        format("%2d %s", board.size - i, line.chomp)
+    def diagram(board) = labelled(board.to_s.lines.map(&:chomp), board.size)
+
+    # Rows of symbols, top row first, with the coordinates around them.
+    def labelled(rows, size)
+      letters = Go::Coordinate::LETTERS.first(size).join(" ")
+      [ "   #{letters}", *rows.each_with_index.map { |row, i| format("%2d %s", size - i, row) } ].join("\n")
+    end
+
+    # KataGo's estimate of who will own each point, as a second diagram, and
+    # the stones it expects to die (the threshold scoring uses).
+    def ownership_notes(board)
+      values = @analysis&.dig("ownership") or return ""
+      ownership = KataGo::Ownership.by_point(values, board.size)
+      rows = (board.size - 1).downto(0).map do |y|
+        (0...board.size).map { |x| owner_symbol(ownership[[ x, y ]]) }.join(" ")
       end
-      [ "   #{letters}", *rows ].join("\n")
+      dead = KataGo::Ownership.dead_stones(board, ownership).group_by { |point| board.at(point) }
+      dead_note = %i[black white].filter_map do |color|
+        "#{color} #{dead[color].map { Go::Coordinate.to_s(it) }.sort.join(", ")}" if dead[color]
+      end
+
+      "\nKataGo's estimate of who will own each point at the end, assuming good play from here " \
+        "with #{color} to move (B = black, W = white, lowercase = leaning that way, . = undecided). " \
+        "A stone on a point the other side owns is expected to be captured:\n#{labelled(rows, board.size)}\n" \
+        "#{"Stones KataGo expects to be captured: #{dead_note.join("; ")}.\n" if dead_note.any?}"
+    end
+
+    def owner_symbol(value)
+      if value >= 0.6 then "B"
+      elsif value >= 0.25 then "b"
+      elsif value <= -0.6 then "W"
+      elsif value <= -0.25 then "w"
+      else "."
+      end
     end
 
     def candidates

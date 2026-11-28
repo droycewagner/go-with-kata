@@ -37,6 +37,7 @@ $stdin.each_line do |line|
       humanPolicy: human_policy,
       pid: Process.pid,
       rootInfo: { winrate: 0.62, scoreLead: Float(ENV.fetch("FAKE_KATAGO_LEAD", "-1.26")), visits: 1234 },
+      ownership: (Array.new(query["boardXSize"]**2, 0.0) if query["includeOwnership"]),
       moveInfos: [
         { order: 1, move: "C3", winrate: 0.55, scoreLead: -0.4, visits: 30, pv: %w[C3 G7] },
         { order: 0, move: ENV.fetch("FAKE_KATAGO_MOVE", "E5"), winrate: 0.62, scoreLead: 1.2, visits: 70, pv: %w[E5 C3] }

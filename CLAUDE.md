@@ -108,7 +108,9 @@ are Rails's defaults, kept for hosting later; nothing here uses them yet.
   `reply_to!` for the player's message, `advise!` for Ask Claude. Both go
   through `ClaudeReplyJob` holding the turn lock as `claude`, build the
   prompt from `Claude::Conversation` (the chat so far, last 20) and
-  `Claude::Position` (rules, the last 30 moves, a diagram, KataGo's top 5),
+  `Claude::Position` (rules, the last 30 moves, a diagram, KataGo's
+  ownership estimate as a second diagram with the stones it expects to be
+  captured, its verdict on the position, and its top 5),
   and stream: the message is created at the first text (touching the game,
   so pages refresh), then rewritten every 0.2s with `update_columns` and a
   replace broadcast of `games/_message`. `Claude::Cli#stream` is the only
@@ -252,6 +254,15 @@ are Rails's defaults, kept for hosting later; nothing here uses them yet.
   KataGo's move searches once and KataGo plays the candidate Claude was
   shown (nnRandomize could otherwise reorder close moves). A column, not
   Rails.cache, which is off in development.
+- **Claude sees KataGo's ownership estimate.** Without it, every model
+  misjudged life and death: asked "is my group at the top safe?", Opus and
+  Fable both called game 28's C9 stone unsafe and not worth much, though
+  ownership gave Black 0.82 there (Black is expected to defend it) and
+  rated White's H4/H5 dead. With the ownership diagram and the
+  expected-captures list, Opus called C9 the key point to defend now and
+  H4/H5 expected captures. Every saved search asks for ownership (no
+  measurable extra time); `KataGo::Ownership` is shared with scoring, so
+  "expected to be captured" uses scoring's dead-stone threshold.
 - **Ask KataGo shows visits, and the whole position's verdict** (`rootInfo`,
   as `messages.data["position"]`), so the numbers can be weighed: KataGo
   orders candidates by its own selection value, not by score, and with
