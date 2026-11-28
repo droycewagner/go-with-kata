@@ -1,4 +1,4 @@
-# go-server
+# go-with-kata
 
 "Go with Kata" (`ApplicationHelper::APP_NAME`): a small personal web app for
 playing Go in the browser against KataGo, with Claude in a chat beside the

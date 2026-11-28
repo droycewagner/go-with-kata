@@ -1,4 +1,4 @@
-# go-server
+# go-with-kata
 
 Go with Kata: play Go in the browser with KataGo as a strong opponent and
 Claude (through the Claude Code CLI) to talk the position through. A personal

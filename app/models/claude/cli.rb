@@ -56,7 +56,7 @@ module Claude
     # directory up, so tmp/claude here added ~15k tokens of this repo's notes
     # to every call (measured).
     def run(args, prompt, &on_line)
-      dir = File.join(Dir.tmpdir, "go-server-claude").tap { FileUtils.mkdir_p(it) }
+      dir = File.join(Dir.tmpdir, "go-with-kata-claude").tap { FileUtils.mkdir_p(it) }
       Subprocess.run(args, input: prompt, timeout: @config.timeout!, chdir: dir, &on_line)
     rescue Subprocess::Timeout
       raise Failed, "Claude didn't answer within #{@config.timeout!.inspect}"
