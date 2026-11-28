@@ -66,7 +66,10 @@ in the server process. The Solid Queue/Cache/Cable gems and `production.rb`
 are Rails's defaults, kept for hosting later; nothing here uses them yet.
 
 - `bin/setup`, `bin/dev` (http://localhost:3000), `bin/rails test`,
-  `bin/rubocop`, `bin/brakeman`, `bin/ci` (all of the checks).
+  `bin/rubocop`, `bin/brakeman`, `bin/ci` (all of the checks). GitHub Actions
+  runs the same checks (`.github/workflows/ci.yml`).
+- MIT licensed (`LICENSE`); the vendored and ported code keeps its own MIT
+  notices in the files.
 - `bin/phone` serves the app to devices on the same Wi-Fi at
   http://kata-go.local: it publishes that name over Bonjour with macOS's
   `dns-sd` while the server runs, on port 80. `.localhost` names can't work

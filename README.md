@@ -76,3 +76,11 @@ random games (not run in CI):
 
 See `docs/plan.md` for the roadmap and `CLAUDE.md` for conventions and design
 decisions.
+
+## License
+
+MIT (see `LICENSE`). Included third-party code, also MIT: Pico CSS
+(`vendor/stylesheets/pico.min.css`) and a Ruby port of lightvector's goscorer
+(`app/models/go/territory_scoring.rb`), each with its notice in the file. Rule
+test cases in `test/models/go/board_sabaki_test.rb` come from Sabaki's
+go-board (MIT).

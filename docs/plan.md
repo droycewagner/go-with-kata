@@ -45,7 +45,8 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
 19. V1 cleanup: Claude's move removed (its moves were KataGo's); Ask Claude
     streams through the chat's path at low effort; the CLI runs outside the
     repo, which dropped ~15k tokens of project notes from every prompt;
-    Docker, GitHub CI and system-test scaffolding removed.
+    Docker and system-test scaffolding removed; MIT license; a two-job
+    GitHub Actions workflow (checks, tests).
 
 ## Next
 
