@@ -9,20 +9,23 @@
 / so the board and chat end together and both button rows line up.
 main.game.container
   section.game__board
-    = render "board", game: @game, board: @board
+    = render "board", game: @game, board: @board, shown_move: @shown_move
 
   aside.game__panel
     = render "status", game: @game, board: @board
     = render "chat", game: @game
 
+  / Three parts: Pass and Resign, playback centered under the board, Export.
   .board-actions
-    - if @game.playing?
-      = button_to "Pass", game_moves_path(@game), params: { coordinate: "pass" },
-          class: "secondary outline", disabled: @game.thinking? || !@game.human_to_play?
-      - if (color = @game.resigning_color)
-        = button_to "Resign", game_resignation_path(@game), class: "secondary outline",
-            title: "#{color.capitalize} resigns", disabled: @game.thinking?,
-            form: { data: { turbo_confirm: "Resign as #{color}?" } }
+    .board-actions__play
+      - if @game.playing?
+        = button_to "Pass", game_moves_path(@game), params: { coordinate: "pass" }, class: "secondary outline",
+            disabled: @game.thinking? || !@game.human_to_play? || @shown_move < @game.moves.size
+        - if (color = @game.resigning_color)
+          = button_to "Resign", game_resignation_path(@game), class: "secondary outline",
+              title: "#{color.capitalize} resigns", disabled: @game.thinking?,
+              form: { data: { turbo_confirm: "Resign as #{color}?" } }
+    = render "playback", game: @game, shown_move: @shown_move
     = link_to "Export", game_path(@game, format: :sgf), role: "button", class: "secondary outline export",
         title: "Download the game as SGF"
 

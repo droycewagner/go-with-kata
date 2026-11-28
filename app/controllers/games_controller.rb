@@ -23,7 +23,12 @@ class GamesController < ApplicationController
     @game = Game.includes(:moves).find(params[:id])
 
     respond_to do |format|
-      format.html { @board = @game.board }
+      format.html do
+        # Playback: ?move=12 shows the position after move 12; no parameter
+        # (or the last move) is the live game.
+        @shown_move = params.fetch(:move, @game.moves.size).to_i.clamp(0, @game.moves.size)
+        @board = @game.board_after(@shown_move)
+      end
       format.sgf do
         sgf = Sgf.new(@game)
         send_data sgf.to_s, filename: sgf.filename, type: :sgf

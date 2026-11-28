@@ -102,6 +102,16 @@ module GamesHelper
     simple_format(html.html_safe, {}, sanitize: false, wrapper_tag: "div")
   end
 
+  # A playback button: a link to the position after `move` (none for the
+  # live game), or a disabled button when there's nowhere to go.
+  def playback_step(game, name, label, move, enabled:)
+    options = { class: "secondary outline", title: label, aria: { label: label } }
+    return tag.button(icon(name), type: "button", disabled: true, **options) unless enabled
+
+    link_to icon(name), game_path(game, move: (move unless move == game.moves.size)),
+      role: "button", data: { turbo_action: "replace", playback_target: name }, **options
+  end
+
   # A score lead from the mover's point of view: "+1.2", "−0.5", "0".
   def format_lead(lead)
     return "0" if lead.zero?

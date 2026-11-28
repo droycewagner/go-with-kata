@@ -37,11 +37,12 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
     position and the chat so far, rebuilt from the database for each reply;
     replies stream in, at low effort.
 16. Export: the game as SGF, with evaluations and the chat as comments.
+17. Playback (|< < > >| and the arrow keys): view any earlier position,
+    during or after the game, without changing it. No undo (decided).
 
 ## Next
 
-1. **Move navigation / undo** (see Later for the known issues it exposes).
-2. **Chat follow-ups**: measure how much history to send (capped at 20
+1. **Chat follow-ups**: measure how much history to send (capped at 20
    messages for now); allow chatting about a finished game; maybe low
    effort and streaming for Ask Claude too (unmeasured there).
 
@@ -62,23 +63,16 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
     fits Rails 8's defaults (Kamal); Solid Queue/Cable instead of the async
     adapters.
 
-- Known issues to address with the features that expose them (from a code
-  review):
-  - Before undo: saved analysis, "Ask KataGo" entries (and their unique
-    index), and clickable moves are keyed on the move count. After an undo
-    and a different move they'd refer to the wrong position. Key them on the
-    position (e.g. the last move's id) or clear them on undo.
+- If moves ever become removable (undo was decided against): saved
+  analysis, "Ask KataGo" entries (and their unique index), and clickable
+  moves are keyed on the move count, so they'd refer to the wrong position.
 - (Should do) Start KataGo in the background when the Rails server boots,
   so the first KataGo move doesn't pay the ~0.9s startup (it then runs
   whenever the server does)
-- Move navigation buttons (|< < > >|): during play they take moves back
-  (undo, as a learning aid); after the game they only replay. Needs some
-  rework: today the game is just its move list, and an undo would mean
-  deleting moves (and their comments, scores, and turn state) cleanly
 - Hints and an evaluation bar for the human player (KataGo)
 - Stronger networks (kata1 b28c512 / b40c768) for 13×13 and 19×19, where
   their extra strength shows; they're ~2–4× slower than b18
 - SGF import (export is done); including past games in Claude's context
-- Undo; 19×19 in the UI (the board needs layout work at that size)
+- 19×19 in the UI (the board needs layout work at that size)
 - Switching Claude to an API key (`anthropic` gem) if the app is ever deployed
 - Nicer board (SVG, or a JS board like WGo.js/Shudan via Stimulus)

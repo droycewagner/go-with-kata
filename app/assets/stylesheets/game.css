@@ -219,7 +219,25 @@ form.button_to button { width: auto; margin-bottom: 0; }
 
 .actions, .board-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .actions .thinking { margin-left: 0.25rem; }
-.board-actions .export { margin-left: auto; } /* the row's right end, under the board's corner */
+/* Under the board: Pass and Resign | playback, centered | Export, at the
+   board's right corner. Too narrow for one line, playback gets its own. */
+.board-actions { display: grid; grid-template-columns: 1fr auto 1fr; }
+.board-actions__play { display: flex; gap: 0.5rem; }
+.board-actions .export { justify-self: end; }
+@media (max-width: 34rem) {
+  .board-actions { grid-template-columns: 1fr auto; }
+  .board-actions .playback { grid-row: 2; grid-column: 1 / -1; justify-self: center; }
+}
+.playback { display: flex; align-items: center; gap: 0.25rem; }
+/* Links when there's somewhere to go, disabled buttons at the ends. Pico
+   gives buttons outside a form a bottom margin, which lifted the disabled
+   ones; the icons are a full line tall so these match the text buttons. */
+.board-actions .playback :is(button, [role="button"]) { margin: 0; padding: 0.35rem 0.4rem; display: grid; place-items: center; }
+.playback svg { width: 1.1rem; height: 1lh; }
+.playback__count {
+  min-width: 4.5em; text-align: center; font-size: 0.9rem;
+  font-variant-numeric: tabular-nums; color: var(--pico-muted-color);
+}
 
 /* Our own spinner in place of Pico's faint aria-busy icon. The one under the
    buttons is aria-hidden (the status line announces turns), not aria-busy. */

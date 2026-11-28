@@ -298,4 +298,40 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     assert_select ".board-actions a.export"
     assert_select ".board-actions form", 0
   end
+
+  test "playback shows an earlier position, read-only, and steps from there" do
+    game = Game.create!
+    %w[E5 C3 G7].each { game.play!(it) }
+
+    get game_path(game, move: 1)
+    assert_select ".board .stone:not(.stone--ghost)", 1
+    assert_select ".board .last-move", 1
+    assert_select ".board button.point:not([disabled])", 0
+    assert_select ".board-actions form[action=?] button[disabled]", game_moves_path(game) # Pass
+    assert_select ".playback__count", "1 / 3"
+    assert_select ".playback a[href=?][data-turbo-action=replace]", game_path(game, move: 0)
+    assert_select ".playback a[href=?]", game_path(game, move: 2)
+    assert_select ".playback a[href=?]", game_path(game) # the live game has no parameter
+
+    get game_path(game)
+    assert_select ".board .stone:not(.stone--ghost)", 3
+    assert_select ".board button.point:not([disabled])", 78
+    assert_select ".playback__count", "3 / 3"
+    assert_select ".playback button[disabled]", 2 # Next and Current
+
+    get game_path(game, move: 99)
+    assert_select ".playback__count", "3 / 3"
+  end
+
+  test "playback of a counted game shows territory only on the final position" do
+    game = Game.create!
+    game.play!("E5")
+    game.update!(status: :finished, score: { "black" => { "total" => 81 }, "white" => { "total" => 6.5 },
+      "territory" => { "black" => %w[A1] }, "dead_stones" => [] })
+
+    get game_path(game)
+    assert_select ".board .territory", 1
+    get game_path(game, move: 0)
+    assert_select ".board .territory", 0
+  end
 end

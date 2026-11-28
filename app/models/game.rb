@@ -60,7 +60,12 @@ class Game < ApplicationRecord
   end
 
   def board
-    moves.reduce(starting_board) { |board, move| board.play(move.color, move.coordinate) }
+    board_after(moves.size)
+  end
+
+  # The position after the first `count` moves (0 is the starting position).
+  def board_after(count)
+    moves.first(count).reduce(starting_board) { |board, move| board.play(move.color, move.coordinate) }
   end
 
   def handicap_stones

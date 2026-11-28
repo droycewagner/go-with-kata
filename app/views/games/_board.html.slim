@@ -1,8 +1,10 @@
 - size = game.board_size
 - letters = Go::Coordinate::LETTERS.first(size)
-- last = game.last_move&.coordinate
-- territory = territory_owners(game)
-- dead = Array(game.score&.dig("dead_stones"))
+/ shown_move: how many moves the board shows (fewer than all during playback).
+- live = shown_move == game.moves.size
+- last = game.moves[shown_move - 1]&.coordinate if shown_move.positive?
+- territory = live ? territory_owners(game) : {}
+- dead = live ? Array(game.score&.dig("dead_stones")) : []
 
 .board style="--size: #{size}"
   span
@@ -21,7 +23,7 @@
           class: point_classes(x, y, size),
           form_class: "point-form",
           title: coordinate,
-          disabled: stone.present? || !game.playing? || game.thinking? || !game.human_to_play? do
+          disabled: stone.present? || !live || !game.playing? || game.thinking? || !game.human_to_play? do
         - if stone
           span class=[ "stone", "stone--#{stone}", ("last-move" if coordinate == last), ("stone--dead" if dead.include?(coordinate)) ]
         - else

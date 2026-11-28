@@ -58,8 +58,9 @@ Update this file and `CLAUDE.local.md` as part of the work, not afterwards:
   from the player cards; players can resign.
   The player can also chat with Claude about the game (a form under the
   chat).
-- Next, in order: move navigation / undo; chat follow-ups (history size,
-  chatting after the game).
+  Playback buttons under the board (and the arrow keys) show any earlier
+  position without changing the game; there's no undo, by decision.
+- Next: chat follow-ups (history size, chatting after the game).
 - See `docs/plan.md` for the longer roadmap.
 
 ## Stack and commands
@@ -111,7 +112,7 @@ process), Minitest.
   turn or count times out without a write, so nothing is broadcast, and the
   page refreshes itself at `Game#wait_ends_at`) and `chat` (below).
   The human's own moves live with the board (click a point; Pass and Resign
-  sit under the board, where move navigation will go too); KataGo's move and
+  sit under the board, with playback and Export); KataGo's move and
   Ask Claude sit under the chat. The board and Pass are disabled while it's
   KataGo's turn.
 - **Chat** (`games/_chat`): `Game#chat_entries` merges computer moves and
@@ -187,6 +188,21 @@ process), Minitest.
   partial `games/_message`) rather than refreshing the page. A reply that
   fails partway is deleted. The CLI's `result` event isn't its last line (a
   session event follows), so it's found by type.
+- **Playback**: `games#show?move=12` shows the position after move 12
+  (`Game#board_after`); no parameter is the live game. While looking back,
+  the board and Pass are disabled, the last-move ring follows the shown
+  move, the capture counts are the shown position's, and a counted game's
+  territory marks only show on the final position. The step links use
+  `data-turbo-action="replace"`: Turbo treats a replace visit to the same
+  path as a page refresh, so each step morphs and keeps the scroll, and
+  steps don't pile up in the browser's history. A computer move arriving
+  meanwhile refreshes the same URL, so the view stays put (the count goes
+  up). The `playback` controller maps the arrow keys to the step links,
+  except while typing. The row under the board is a three-column grid so
+  playback is centered under the board; narrower than 34rem it wraps to
+  its own line.
+- **No undo** (the owner's decision): a game is its move list and only
+  grows; playback covers looking back.
 - **Export** (under the board's right corner, during and after the game)
   downloads the game as SGF: `games#show` in the `sgf` format (MIME type
   registered in `config/initializers/mime_types.rb`), built by `Sgf`. SGF

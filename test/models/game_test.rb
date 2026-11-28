@@ -383,6 +383,16 @@ class GameTest < ActiveSupport::TestCase
     assert_empty @game.messages
   end
 
+  test "board_after replays the first moves, from the handicap stones" do
+    game = Game.create!(handicap: 2, komi: 0.5)
+    game.play!("E5")
+    game.play!("D4")
+
+    assert_equal 2, game.board_after(0).to_s.count("X")
+    assert_equal [ 3, 1 ], [ game.board_after(2).to_s.count("X"), game.board_after(2).to_s.count("O") ]
+    assert_equal game.board.to_s, game.board_after(2).to_s
+  end
+
   test "the chat interleaves move comments and Claude's answers in game order" do
     @game.play!("E5", player: "katago", comment: "Even game.")
     @game.play!("C3", player: "katago", comment: "Still even.")

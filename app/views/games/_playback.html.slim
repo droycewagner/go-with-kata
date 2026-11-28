@@ -1,0 +1,11 @@
+/ Steps through the game's positions without changing it. The links replace
+/ the URL, so Turbo treats each step as a refresh of the same page: a morph
+/ that keeps the scroll, and no browser-history entry per step. The playback
+/ controller adds the arrow keys.
+- count = game.moves.size
+nav.playback aria-label="Playback" data-controller="playback" data-action="keydown.left@window->playback#previous keydown.right@window->playback#next"
+  = playback_step game, :first, "First position", 0, enabled: shown_move.positive?
+  = playback_step game, :previous, "Previous move", shown_move - 1, enabled: shown_move.positive?
+  span.playback__count title="Move #{shown_move} of #{count}" #{shown_move} / #{count}
+  = playback_step game, :next, "Next move", shown_move + 1, enabled: shown_move < count
+  = playback_step game, :last, "Current position", count, enabled: shown_move < count
