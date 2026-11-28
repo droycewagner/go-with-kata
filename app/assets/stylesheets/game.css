@@ -223,7 +223,7 @@ form.button_to button { width: auto; margin-bottom: 0; }
 }
 
 .actions, .board-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-.actions .thinking { margin-left: 0.25rem; }
+.actions .thinking, .actions::after { margin-left: 0.25rem; }
 /* Under the board: Pass and Resign | playback, centered | Export, at the
    board's right corner. Too narrow for one line, playback gets its own. */
 .board-actions { display: grid; grid-template-columns: 1fr auto 1fr; }
@@ -245,8 +245,12 @@ form.button_to button { width: auto; margin-bottom: 0; }
 }
 
 /* Our own spinner in place of Pico's faint aria-busy icon. The one under the
-   buttons is aria-hidden (the status line announces turns), not aria-busy. */
-.thinking::before {
+   buttons is aria-hidden (the status line announces turns), not aria-busy.
+   It also shows while a button's request is in flight (Turbo marks its form
+   aria-busy): Ask KataGo answers within the request, holding no turn, so
+   nothing else would show it working. */
+.thinking::before,
+.actions:has(form[aria-busy="true"]):not(:has(.thinking))::after {
   content: ""; display: inline-block; vertical-align: -0.2em;
   width: 1.1em; height: 1.1em; margin-right: 0;
   border: 2px solid var(--pico-primary); border-right-color: transparent; border-radius: 50%;
@@ -338,7 +342,7 @@ p.thinking::before { margin-right: 0.5em; }
 .stone--dead { opacity: 0.4; }
 
 .stone--ghost { opacity: 0; box-shadow: none; }
-.board .point:not(:disabled):hover .stone--ghost { opacity: 0.45; }
+.board .point:not(:disabled):is(:hover, .point--previewed) .stone--ghost { opacity: 0.45; }
 /* Picked by a first tap on a touch screen; a second tap plays it. */
 .board .point--picked .stone--ghost { opacity: 0.7; outline: 2px solid var(--pico-primary); outline-offset: 1px; }
 

@@ -16,6 +16,7 @@ table.candidates.striped
         td
           - if playable
             = button_to game_moves_path(game), params: { coordinate: candidate["move"] }, disabled: game.thinking?,
+                data: { board_preview: candidate["move"] },
                 class: "candidate outline", title: "Play #{candidate["move"]} for #{color}" do
               => candidate["move"]
               = stone_icon(color)

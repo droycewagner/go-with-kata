@@ -6,7 +6,7 @@
 - territory = live ? territory_owners(game) : {}
 - dead = live ? Array(game.score&.dig("dead_stones")) : []
 
-.board style="--size: #{size}" data-controller="board" data-action="click->board#tap turbo:morph@document->board#restore"
+.board style="--size: #{size}" data-controller="board" data-action="click->board#tap turbo:morph@document->board#restore mouseover@document->board#preview mouseout@document->board#unpreview focusin@document->board#preview focusout@document->board#unpreview"
   span
   - letters.each do |letter|
     span.label = letter

@@ -92,6 +92,7 @@ module GamesHelper
       next ERB::Util.html_escape(piece) unless moves.include?(piece)
 
       button_to game_moves_path(game), params: { coordinate: piece }, disabled: game.thinking?,
+        data: { board_preview: piece },
         class: "inline-move outline", title: "Play #{piece} for #{color}" do
         safe_join([ piece, " ", stone_icon(color) ])
       end

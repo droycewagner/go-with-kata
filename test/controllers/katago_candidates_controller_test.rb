@@ -22,6 +22,7 @@ class KatagoCandidatesControllerTest < ActionDispatch::IntegrationTest
 
     assert_select ".chat .message--katago .message__meta", /KataGo · after move 1/
     assert_select ".chat .candidates button.candidate", 2
+    assert_select ".chat .candidates button.candidate[data-board-preview=E5]"
     assert_select ".chat .candidates tr", /E5\s*38%\s*−1.2\s*E5 C3/
   end
 

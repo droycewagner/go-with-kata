@@ -19,6 +19,7 @@ class MessageBodyTest < ActionView::TestCase
     buttons = Nokogiri::HTML(html).css("button.inline-move")
     assert_equal %w[C3 G7], buttons.map { |b| b.text.strip }
     assert buttons.all? { |b| b.at_css(".stone-icon.stone--white") }
+    assert_equal %w[C3 G7], buttons.map { |b| b["data-board-preview"] } # the board shows the stone on hover
     assert_includes html, "not D5;"
     assert_includes html, %(action="#{game_moves_path(@game)}")
     assert_match %r{\A<div>Play <form}, html # a <p> would be closed by the form

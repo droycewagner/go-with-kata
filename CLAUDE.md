@@ -125,7 +125,8 @@ are Rails's defaults, kept for hosting later; nothing here uses them yet.
 - **Board UI**: a CSS grid of one-button forms (`button_to`). After a move
   the controller redirects and Turbo morphs the page; KataGo's moves arrive
   via `broadcasts_refreshes`. Stimulus controllers are small: `board`
-  (tap-to-pick on touch screens), `chat`, `message-form`, `playback`,
+  (tap-to-pick on touch screens, and the stone preview when pointing at a
+  move button in the chat, marked `data-board-preview`), `chat`, `message-form`, `playback`,
   `refresh`, `theme`.
 - **Layout**: `.game` is a two-row grid (board | scoreboard and chat, then
   the buttons under each) and a size container: the board's cells come from
