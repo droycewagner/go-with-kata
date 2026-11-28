@@ -1,14 +1,13 @@
 class Game < ApplicationRecord
+  # Something the game doesn't allow right now (it's over, someone else is
+  # thinking), as opposed to Go::IllegalMove, a move the rules forbid.
+  class NotAllowed < StandardError; end
+
   BOARD_SIZES = [ 9, 13, 19 ].freeze
   KATAGO_PLAYERS = KataGo::MovePicker.players.freeze
-  COMPUTER_PLAYERS = [ *KATAGO_PLAYERS, "claude" ].freeze
-  # Who can be set to play a color (Claude can't: its moves are KataGo's).
   SEAT_PLAYERS = [ "human", *KATAGO_PLAYERS ].freeze
-  # Claude answering "Ask Claude" or the player's chat message. Each is one
-  # call, so its lock expires sooner than a move's.
-  CLAUDE_ANSWERS = { "claude_advice" => Claude::Advisor, "claude_chat" => Claude::Chat }.freeze
-  # Who may hold the turn lock: a computer player making a move, or Claude answering.
-  TURN_HOLDERS = [ *COMPUTER_PLAYERS, *CLAUDE_ANSWERS.keys ].freeze
+  # Who may hold the turn lock: a KataGo making a move, or Claude answering.
+  TURN_HOLDERS = [ *KATAGO_PLAYERS, "claude" ].freeze
   SCORING_TIMEOUT = 1.minute
   # Between automatic computer moves, so a KataGo-vs-KataGo game can be followed.
   AUTOPLAY_PAUSE = 1.5.seconds
@@ -25,27 +24,16 @@ class Game < ApplicationRecord
   validates :komi, numericality: { in: -400..400 } # KataGo's limits
   validate :komi_is_a_multiple_of_a_half
   validate :players_fixed_once_over, on: :update
+  validate :human_like_players_need_the_model
 
   broadcasts_refreshes
 
   scope :most_recently_played_first, -> { order(Arel.sql("COALESCE(last_played_at, created_at) DESC")) }
 
-  def self.move_picker(player)
-    case player.to_s
-    when "claude" then Claude::MovePicker
-    when *KATAGO_PLAYERS then KataGo::MovePicker
-    else raise ArgumentError, "unknown computer player #{player.inspect}"
-    end
-  end
-
   # How long a turn may hold the lock before it's treated as dead (e.g. the
   # server stopped mid-turn).
   def self.max_turn_duration(holder)
-    (CLAUDE_ANSWERS[holder] || move_picker(holder)).max_duration
-  end
-
-  def move_picker_for(player)
-    Game.move_picker(player).new(self, player: player)
+    holder == "claude" ? Claude::Chat.max_duration : KataGo::MovePicker.max_duration
   end
 
   # A new game's form starts with KataGo as white, and komi blank so it
@@ -114,7 +102,7 @@ class Game < ApplicationRecord
   # "Ask KataGo": its top candidates for the player to move, posted to the
   # chat once per position. Uses the saved analysis when it can.
   def post_katago_candidates!(engine: KataGo::Engine.new, limit: 5)
-    raise Go::IllegalMove, "the game is over" unless playing?
+    raise NotAllowed, "the game is over" unless playing?
     return katago_candidates_entry if katago_candidates_entry
 
     color = next_color
@@ -146,30 +134,33 @@ class Game < ApplicationRecord
     end
   end
 
-  def play!(coordinate, player: "human", comment: nil, evaluation: nil)
+  # number: the move number KataGo chose the move for, so a move chosen for
+  # one position is never played on another.
+  def play!(coordinate, player: "human", evaluation: nil, number: nil)
     coordinate = normalize(coordinate)
 
     # with_lock reloads the game inside a write transaction (SQLite's are
     # IMMEDIATE), so the checks see the latest state: a resignation or another
     # move from a request or job that loaded the game earlier.
     move = with_lock do
-      raise Go::IllegalMove, "the game is over" unless playing?
-      raise Go::IllegalMove, "#{thinking_player_name} is still thinking" if thinking? && player != thinking_player
-      raise Go::IllegalMove, "it's #{Move::PLAYER_NAMES[player_for(next_color)]}'s turn" if player == "human" && !human_to_play?
+      raise NotAllowed, "the game is over" unless playing?
+      raise NotAllowed, "#{thinking_player_name} is still thinking" if thinking? && player != thinking_player
+      raise NotAllowed, "it's #{Move::PLAYER_NAMES[player_for(next_color)]}'s turn" if player == "human" && !human_to_play?
+      raise NotAllowed, "the position changed meanwhile" if number && number != moves.size + 1
 
       color = next_color
       board.play(color, coordinate) # raises Go::IllegalMove
 
       update!(last_played_at: Time.current, move_error: nil)
       created = moves.create!(number: moves.size + 1, color: color, coordinate: coordinate,
-        player: player, comment: comment, evaluation: evaluation)
+        player: player, evaluation: evaluation)
       update!(status: :scoring, scoring_since: Time.current) if two_passes_in_a_row?
       created
     end
     ScoreGameJob.perform_later(self) if scoring?
     move
   rescue ActiveRecord::RecordNotUnique
-    raise Go::IllegalMove, "another move was just played; reload and try again"
+    raise NotAllowed, "another move was just played; reload and try again"
   end
 
   def thinking?
@@ -188,15 +179,12 @@ class Game < ApplicationRecord
     end
   end
 
-  def thinking_player_name
-    CLAUDE_ANSWERS.key?(thinking_player) ? "Claude" : Move::PLAYER_NAMES[thinking_player]
-  end
+  def thinking_player_name = Move::PLAYER_NAMES[thinking_player]
 
   def request_move!(player, wait: 0.seconds)
-    raise ArgumentError, "unknown computer player #{player.inspect}" unless player.in?(COMPUTER_PLAYERS)
-    raise Go::IllegalMove, "the game is over" unless playing?
-    raise Go::IllegalMove, "#{thinking_player_name} is already thinking" if thinking?
-    ClaudeCall.check_rate_limit! if player == "claude"
+    raise ArgumentError, "unknown KataGo player #{player.inspect}" unless player.in?(KATAGO_PLAYERS)
+    raise NotAllowed, "the game is over" unless playing?
+    raise NotAllowed, "#{thinking_player_name} is already thinking" if thinking?
 
     claim_turn!(player)
     ComputerMoveJob.set(wait: wait).perform_later(self, player)
@@ -235,36 +223,36 @@ class Game < ApplicationRecord
     # for a human's color with "KataGo's move") gets an answer at once.
     autoplay = last_move && player_for(last_move.color).in?(KATAGO_PLAYERS)
     request_move!(player, wait: autoplay ? AUTOPLAY_PAUSE : 0.seconds)
-  rescue Go::IllegalMove # another turn started meanwhile
+  rescue NotAllowed # another turn started meanwhile
     nil
   end
 
   # "Ask Claude": Claude's read on the position, posted to the chat. Holds
   # the turn lock so the position can't change under the answer.
   def request_advice!
-    raise Go::IllegalMove, "the game is over" unless playing?
-    raise Go::IllegalMove, "Claude already answered for this position" if claude_advice_entry
-    raise Go::IllegalMove, "#{thinking_player_name} is already thinking" if thinking?
+    raise NotAllowed, "the game is over" unless playing?
+    raise NotAllowed, "Claude already answered for this position" if claude_advice_entry
+    raise NotAllowed, "#{thinking_player_name} is already thinking" if thinking?
     ClaudeCall.check_rate_limit!
 
-    claim_turn!("claude_advice")
-    ClaudeAdviceJob.perform_later(self)
+    claim_turn!("claude")
+    ClaudeReplyJob.perform_later(self)
   end
 
   # The player's chat: posts their message and has Claude reply. Holds the
   # turn lock like Ask Claude.
   def chat!(body)
-    raise Go::IllegalMove, "the game is over" unless playing?
-    raise Go::IllegalMove, "#{thinking_player_name} is already thinking" if thinking?
+    raise NotAllowed, "the game is over" unless playing?
+    raise NotAllowed, "#{thinking_player_name} is already thinking" if thinking?
     # Not messages.build: a rejected message would stay in the association
     # and fail the game's next save.
     message = Message.new(game: self, role: "user", body: body.to_s.strip, move_number: moves.size)
     message.validate!
     ClaudeCall.check_rate_limit!
 
-    claim_turn!("claude_chat")
+    claim_turn!("claude")
     message.save!
-    ClaudeReplyJob.perform_later(message)
+    ClaudeReplyJob.perform_later(self, message)
     message
   end
 
@@ -291,9 +279,9 @@ class Game < ApplicationRecord
 
   def resign!
     with_lock do # see play!
-      raise Go::IllegalMove, "the game is over" unless playing?
-      raise Go::IllegalMove, "#{thinking_player_name} is still thinking" if thinking?
-      color = resigning_color or raise Go::IllegalMove, "only KataGo is playing"
+      raise NotAllowed, "the game is over" unless playing?
+      raise NotAllowed, "#{thinking_player_name} is still thinking" if thinking?
+      color = resigning_color or raise NotAllowed, "only KataGo is playing"
 
       update!(status: :finished, resigned_by: color, result: "#{opposite(color).capitalize} wins by resignation")
     end
@@ -306,15 +294,15 @@ class Game < ApplicationRecord
   end
 
   def request_score!
-    raise Go::IllegalMove, "the game isn't over" if playing?
-    raise Go::IllegalMove, "it's already being counted" unless scoreable?
+    raise NotAllowed, "the game isn't over" if playing?
+    raise NotAllowed, "it's already being counted" unless scoreable?
 
     # Only succeeds if nobody started or finished counting since we loaded
     # the game, so two quick clicks can't both start, and a count that just
     # finished isn't redone.
     claimed = Game.where(id: id, scoring_since: scoring_since, score: nil)
       .update_all(status: "scoring", scoring_since: Time.current, move_error: nil, updated_at: Time.current)
-    raise Go::IllegalMove, "it's already being counted" if claimed.zero?
+    raise NotAllowed, "it's already being counted" if claimed.zero?
 
     reload
     ScoreGameJob.perform_later(self)
@@ -344,7 +332,7 @@ class Game < ApplicationRecord
   def claim_turn!(player)
     claimed = Game.where(id: id, status: "playing", thinking_since: thinking_since)
       .update_all(thinking_since: Time.current, thinking_player: player, move_error: nil, updated_at: Time.current)
-    raise Go::IllegalMove, "another player is already thinking" if claimed.zero?
+    raise NotAllowed, "another player is already thinking" if claimed.zero?
 
     reload
   end
@@ -367,6 +355,18 @@ class Game < ApplicationRecord
     return if playing? || !(black_player_changed? || white_player_changed?)
 
     errors.add(:base, "Players can't change once the game is over")
+  end
+
+  # Without the human SL model KataGo can't play them (the menus don't offer
+  # them then); games that already have one keep it.
+  def human_like_players_need_the_model
+    return if KataGo::MovePicker.human_model?
+
+    %w[black white].each do |color|
+      next unless attribute_changed?("#{color}_player") && player_for(color).in?(KATAGO_PLAYERS - [ "katago" ])
+
+      errors.add(:"#{color}_player", "needs KataGo's human model (see KATAGO_HUMAN_MODEL)")
+    end
   end
 
   def komi_is_a_multiple_of_a_half

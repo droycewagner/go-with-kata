@@ -21,7 +21,7 @@ class GameAnalysisTest < ActiveSupport::TestCase
   end
 
   class FakeCli
-    def call(*, **) = { "reply" => "C3 looks good." }
+    def stream(*, **) = "C3 looks good."
   end
 
   setup do
@@ -30,7 +30,7 @@ class GameAnalysisTest < ActiveSupport::TestCase
   end
 
   test "Ask Claude and KataGo's move on the same position share one search" do
-    Claude::Advisor.new(@game, cli: FakeCli.new, engine: @engine).answer!
+    Claude::Chat.new(@game, cli: FakeCli.new, engine: @engine).advise!
     move = KataGo::MovePicker.new(@game.reload, engine: @engine).play!
 
     assert_equal 1, @engine.searches

@@ -3,7 +3,7 @@ class ScoresController < ApplicationController
     game = Game.find(params[:game_id])
     game.request_score!
     redirect_to game
-  rescue Go::IllegalMove => e
+  rescue Game::NotAllowed => e
     redirect_to game, alert: "Can't count the score: #{e.message}"
   end
 end

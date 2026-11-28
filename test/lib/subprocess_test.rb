@@ -42,4 +42,13 @@ class SubprocessTest < ActiveSupport::TestCase
     end
     assert_equal [ "one\n" ], lines
   end
+
+  test "a block that raises stops the process instead of waiting for it" do
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    assert_raises(RuntimeError, match: /boom/) do
+      Subprocess.run(ruby("$stdout.sync = true; puts 'one'; sleep 10"), input: "", timeout: 20, chdir: Dir.tmpdir) { raise "boom" }
+    end
+
+    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 3
+  end
 end

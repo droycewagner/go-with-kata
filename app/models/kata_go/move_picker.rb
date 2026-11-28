@@ -25,6 +25,7 @@ module KataGo
     end
 
     def play!
+      number = @game.moves.size + 1 # the move it's choosing
       analysis = @rank ? human_analysis : @game.katago_analysis(engine: @engine, visits: Rails.configuration.x.katago.max_visits!)
       best = analysis.fetch("moveInfos").min_by { |info| info["order"] }
       raise Failed, "KataGo suggested no moves" unless best
@@ -32,7 +33,7 @@ module KataGo
       # KataGo's own search decides when to pass: the human model can pass
       # too early, since some recorded games omit the final passes.
       move = @rank && !best["move"].casecmp?("pass") ? human_move(analysis) : best["move"]
-      @game.play!(move, player: @player, evaluation: evaluation(analysis, move))
+      @game.play!(move, player: @player, evaluation: evaluation(analysis, move), number: number)
     end
 
     private

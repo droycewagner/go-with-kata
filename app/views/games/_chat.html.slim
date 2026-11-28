@@ -20,6 +20,7 @@ article.chat
             - if standing
               span.leader aria-hidden="true"
               = render "standing", standing: standing
+          / Only moves Claude played, in older games, have a comment.
           - if entry.comment.present?
             .message__body = plain_text(entry.comment)
   - if game.playing?

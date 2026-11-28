@@ -14,26 +14,36 @@ class ComputerMoveJobTest < ActiveJob::TestCase
   end
 
   test "records an engine error and ends its turn" do
-    @game.request_move!("claude")
-    with_fake_katago("best") { with_fake_claude("error") { ComputerMoveJob.perform_now(@game, "claude") } }
+    @game.request_move!("katago")
+    with_fake_katago("crash") { ComputerMoveJob.perform_now(@game, "katago") }
     @game.reload
 
     assert_empty @game.moves
     assert_not @game.thinking?
-    assert_equal "Claude couldn't move: API Error: 529 Overloaded", @game.move_error
+    assert_match(/\AKataGo couldn't move: .*could not load model/, @game.move_error)
   end
 
   test "ends its turn and re-raises on an unexpected error" do
-    @game.request_move!("claude")
+    @game.request_move!("katago")
     with_fake_katago("best") do
-      with_fake_claude("move") do
-        Rails.configuration.x.claude.max_calls_per_hour = "not a number"
-        assert_raises(ArgumentError) { ComputerMoveJob.perform_now(@game, "claude") }
-      end
+      Rails.configuration.x.katago.max_visits = nil
+      assert_raises(KeyError) { ComputerMoveJob.perform_now(@game, "katago") }
     end
 
     assert_not @game.reload.thinking?
     assert_match(/something went wrong/, @game.move_error)
+  end
+
+  test "a move chosen for a position that has since changed isn't played" do
+    @game.request_move!("katago")
+    stale = Game.find(@game.id).tap { it.moves.load } # the job's copy
+    @game.update_columns(thinking_since: 1.hour.ago)   # its lock expired...
+    @game.reload.play!("C3")                          # ...and the human moved
+
+    with_fake_katago("best") { ComputerMoveJob.perform_now(stale, "katago") }
+
+    assert_equal [ "C3" ], @game.moves.reload.map(&:coordinate)
+    assert_match(/position changed/, @game.reload.move_error)
   end
 
   test "a move the game refuses ends the turn with that reason" do
@@ -46,7 +56,7 @@ class ComputerMoveJobTest < ActiveJob::TestCase
   end
 
   test "an expired turn doesn't release a newer turn's lock" do
-    @game.request_move!("claude")
+    @game.request_advice!
     stale = Game.find(@game.id)
     @game.update_columns(thinking_since: 1.hour.ago) # Claude's turn expired...
     @game.reload.request_move!("katago")             # ...and KataGo took over

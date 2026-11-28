@@ -4,12 +4,14 @@ Go with Kata: play Go in the browser with KataGo as a strong opponent and
 Claude (through the Claude Code CLI) to talk the position through. A personal
 Rails 8 app that runs locally.
 
-"KataGo's move" plays KataGo's choice for whichever color is up, with its
-evaluation. "Ask KataGo" lists its top candidate moves in the game's chat;
-click one to play it. "Ask Claude" posts Claude's read on the position, using
-KataGo's analysis as context; it doesn't play. When both players pass, KataGo's ownership
-estimate is used to count the game under Japanese rules, and the final board
-shows territory and dead stones.
+KataGo can play either color or both, at full strength or like a human 1d or
+10k player. "KataGo's move" plays KataGo's choice for whichever color is up,
+with its evaluation. "Ask KataGo" lists its top candidate moves in the game's
+chat; click one to play it. "Ask Claude" posts Claude's read on the position,
+using KataGo's analysis as context, and you can chat with Claude about the
+game; Claude doesn't play. When both players pass, KataGo's ownership estimate
+is used to count the game under Japanese rules, and the final board shows
+territory and dead stones. Games export as SGF.
 
 ## Requirements
 
@@ -36,6 +38,7 @@ Neither is needed to run the tests.
     bin/dev       # http://localhost:3000
     bin/phone     # http://kata-go.local for phones on the same Wi-Fi (macOS)
     bin/rails test
+    bin/ci        # tests, RuboCop, Brakeman, and the audits
 
 ## Configuration
 
@@ -46,19 +49,20 @@ Environment variables override the main ones:
 | Variable | Default | |
 |---|---|---|
 | `CLAUDE_MODEL` | `opus` | Model alias or ID passed to `claude --model` |
-| `CLAUDE_EFFORT` | (CLI default) | Effort for `claude --effort`, e.g. `low` (faster) |
-| `CLAUDE_CHAT_EFFORT` | `low` | Effort for chat replies (blank for the CLI default) |
+| `CLAUDE_CHAT_EFFORT` | `low` | Effort for `claude --effort`, for chat and Ask Claude (blank for the CLI default) |
 | `CLAUDE_COMMAND` | `claude` | Path to the Claude Code CLI |
 | `KATAGO_MODEL` | newest `/opt/homebrew/share/katago/kata1-*.bin.gz` | KataGo network file |
 | `KATAGO_COMMAND` | `katago` | Path to KataGo |
 | `KATAGO_HUMAN_MODEL` | `storage/katago/b18c384nbt-humanv0.bin.gz`, if present | Human SL model for human-like players |
 
-Limits on Claude: 90s per call, `--max-budget-usd 0.50` per call, 3 attempts
-per move, 300 calls per hour (counted in the `claude_calls` table).
+Limits on Claude: 90s per call, `--max-budget-usd 0.50` per call, 300 calls
+per hour (counted in the `claude_calls` table). The CLI runs from a directory
+outside the project, without your own Claude Code settings.
 
 KataGo runs as one long-lived process (started on first use), searching 100
-visits per move and 400 when counting the score, with a 30s timeout; engine
-settings are in `config/katago/analysis.cfg` and logs go to `log/katago/`.
+visits per move, 400 for the analysis on 19×19 and when counting the score,
+with a 30s timeout; engine settings are in `config/katago/analysis.cfg` and
+logs go to `log/katago/`.
 
 ## Checking the rules and scoring
 

@@ -1,13 +1,10 @@
+# Claude's reply to the player's message, or with no message, its read on
+# the position (Ask Claude).
 class ClaudeReplyJob < ApplicationJob
-  def perform(message)
-    game = message.game
-    Claude::Chat.new(game).reply_to!(message)
-    game.finish_turn!
-    game.continue! # KataGo may have been given the color to move meanwhile
-  rescue Claude::Error, Go::IllegalMove => e
-    game.finish_turn!(error: e.message, action: "reply")
-  rescue StandardError => e
-    game.finish_turn!(error: "something went wrong (#{e.class})", action: "reply")
-    raise
+  def perform(game, message = nil)
+    take_turn(game, message ? "reply" : "answer") do
+      chat = Claude::Chat.new(game)
+      message ? chat.reply_to!(message) : chat.advise!
+    end
   end
 end

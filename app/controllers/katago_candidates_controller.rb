@@ -3,7 +3,7 @@ class KatagoCandidatesController < ApplicationController
     game = Game.find(params[:game_id])
     game.post_katago_candidates!
     redirect_to game
-  rescue Go::IllegalMove, KataGo::Error => e
+  rescue Game::NotAllowed, KataGo::Error => e
     redirect_to game, alert: "Can't ask KataGo: #{e.message}"
   end
 end

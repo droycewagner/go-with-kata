@@ -15,7 +15,7 @@ class ComputerMovesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "explains why a computer player can't move" do
-    @game.request_move!("claude")
+    @game.request_advice!
     post game_computer_moves_path(@game), params: { player: "katago" }
     follow_redirect!
 

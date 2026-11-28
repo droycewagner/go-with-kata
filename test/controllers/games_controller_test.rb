@@ -94,7 +94,7 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
 
     test "a computer move's comment still shows as text" do
     game = Game.create!
-    game.play!("E5", player: "claude", comment: "Taking the center.")
+    game.moves.create!(number: 1, color: "black", coordinate: "E5", player: "claude", comment: "Taking the center.") # Claude played, once
     get game_path(game)
 
     assert_select ".chat .message--claude .message__body", text: "Taking the center."
@@ -171,7 +171,7 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "a card's switch shows You or KataGo; a KataGo's half opens a menu of KataGo players" do
-    game = Game.create!(white_player: "katago_10k")
+    game = with_human_model { Game.create!(white_player: "katago_10k") }
     with_human_model { get game_path(game) }
 
     black, white = css_select(".player .seat")
@@ -204,8 +204,17 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     game = Game.create!
 
     assert_enqueued_with(job: ComputerMoveJob, args: [ game, "katago_1d" ]) do
-      patch game_path(game), params: { game: { black_player: "katago_1d" } }
+      with_human_model { patch game_path(game), params: { game: { black_player: "katago_1d" } } }
     end
+  end
+
+  test "a human-like KataGo can't be chosen without the human model" do
+    game = Game.create!
+    patch game_path(game), params: { game: { black_player: "katago_1d" } }
+    follow_redirect!
+
+    assert_select ".alert", /needs KataGo's human model/
+    assert_equal "human", game.reload.black_player
   end
 
   test "the board and Pass are disabled while it's KataGo's turn" do

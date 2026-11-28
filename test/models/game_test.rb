@@ -49,7 +49,7 @@ class GameTest < ActiveSupport::TestCase
 
     assert_enqueued_with(job: ScoreGameJob, args: [ @game ]) { @game.play!("PASS") }
     assert @game.scoring?
-    assert_raises(Go::IllegalMove, match: /over/) { @game.play!("C3") }
+    assert_raises(Game::NotAllowed, match: /over/) { @game.play!("C3") }
   end
 
   test "a finished game without a score can be counted again" do
@@ -58,7 +58,7 @@ class GameTest < ActiveSupport::TestCase
     assert @game.scoreable?
     assert_enqueued_with(job: ScoreGameJob) { @game.request_score! }
     assert @game.scoring?
-    assert_raises(Go::IllegalMove, match: /already/) { @game.request_score! }
+    assert_raises(Game::NotAllowed, match: /already/) { @game.request_score! }
   end
 
   test "a game stuck in scoring can be counted again" do
@@ -121,9 +121,9 @@ class GameTest < ActiveSupport::TestCase
   end
 
   test "the human can't move on a human-like KataGo's turn" do
-    @game.update!(black_player: "katago_10k")
+    with_human_model { @game.update!(black_player: "katago_10k") }
 
-    assert_raises(Go::IllegalMove, match: /KataGo 10k's turn/) { @game.play!("E5") }
+    assert_raises(Game::NotAllowed, match: /KataGo 10k's turn/) { @game.play!("E5") }
     assert_equal "KataGo 10k", @game.tap { it.update_columns(thinking_since: Time.current, thinking_player: "katago_10k") }.thinking_player_name
   end
 
@@ -143,7 +143,7 @@ class GameTest < ActiveSupport::TestCase
     assert @game.finished?
     assert_equal [ "black", "White wins by resignation" ], [ @game.resigned_by, @game.result ]
     assert_not @game.scoreable?
-    assert_raises(Go::IllegalMove, match: /over/) { @game.resign! }
+    assert_raises(Game::NotAllowed, match: /over/) { @game.resign! }
   end
 
   test "the resigning color is the human's, or the one to move between two humans" do
@@ -155,7 +155,7 @@ class GameTest < ActiveSupport::TestCase
     assert_equal "black", @game.resigning_color
     @game.update!(black_player: "katago")
     assert_nil @game.resigning_color
-    assert_raises(Go::IllegalMove, match: /only KataGo/) { @game.resign! }
+    assert_raises(Game::NotAllowed, match: /only KataGo/) { @game.resign! }
   end
 
   test "the winner comes from a resignation or the count" do
@@ -168,18 +168,18 @@ class GameTest < ActiveSupport::TestCase
     assert_nil Game.new(status: :finished, result: "Both players passed").winner # not counted
   end
 
-    test "KataGo's move plays as the KataGo in the seat, or at full strength for a human" do
+  test "KataGo's move plays as the KataGo in the seat, or at full strength for a human" do
     assert_equal "katago", @game.katago_to_move
-    @game.update!(black_player: "katago_10k")
+    with_human_model { @game.update!(black_player: "katago_10k") }
     assert_equal "katago_10k", @game.katago_to_move
   end
 
-    test "komi defaults to 6.5, or 0.5 with a handicap" do
+  test "komi defaults to 6.5, or 0.5 with a handicap" do
     assert_equal [ 6.5, 0.5 ], [ Game.default_komi(0), Game.default_komi("2") ]
   end
 
   test "a game in progress can't be counted" do
-    assert_raises(Go::IllegalMove, match: /isn't over/) { @game.request_score! }
+    assert_raises(Game::NotAllowed, match: /isn't over/) { @game.request_score! }
   end
 
   test "requesting a computer move locks the game and queues the job" do
@@ -187,38 +187,51 @@ class GameTest < ActiveSupport::TestCase
 
     assert @game.thinking?
     assert_equal "KataGo", @game.thinking_player_name
-    assert_raises(Go::IllegalMove, match: /KataGo is already thinking/) { @game.request_move!("claude") }
-    assert_raises(Go::IllegalMove, match: /KataGo is still thinking/) { @game.play!("E5") }
+    assert_raises(Game::NotAllowed, match: /KataGo is already thinking/) { @game.request_move!("katago_10k") }
+    assert_raises(Game::NotAllowed, match: /KataGo is still thinking/) { @game.play!("E5") }
     assert_nothing_raised { @game.play!("E5", player: "katago") }
   end
 
   test "a turn that never finished expires" do
-    @game.update!(thinking_player: "claude", thinking_since: (Claude::MovePicker.max_duration + 1.minute).ago)
+    @game.update!(thinking_player: "claude", thinking_since: (Claude::Chat.max_duration + 1.minute).ago)
 
     assert_not @game.thinking?
     assert_nothing_raised { @game.request_move!("katago") }
   end
 
   test "finishing a turn unlocks the game and keeps any error" do
-    @game.request_move!("claude")
-    @game.finish_turn!(error: "API Error: 529 Overloaded")
+    @game.request_advice!
+    @game.finish_turn!(error: "API Error: 529 Overloaded", action: "answer")
 
     assert_not @game.thinking?
-    assert_equal "Claude couldn't move: API Error: 529 Overloaded", @game.move_error
+    assert_equal "Claude couldn't answer: API Error: 529 Overloaded", @game.move_error
   end
 
-  test "computer players can't move in a finished game, and Claude respects its rate limit" do
-    with_fake_claude("move", max_calls_per_hour: 0) do
-      assert_raises(Claude::RateLimited) { @game.request_move!("claude") }
-      assert_nothing_raised { @game.request_move!("katago") }
-    end
-
+  test "KataGo can't move in a finished game" do
     @game.update!(status: :finished)
-    assert_raises(Go::IllegalMove, match: /over/) { @game.request_move!("katago") }
+    assert_raises(Game::NotAllowed, match: /over/) { @game.request_move!("katago") }
   end
 
-  test "rejects unknown computer players" do
+  test "only KataGo players are asked for moves" do
     assert_raises(ArgumentError) { @game.request_move!("gnugo") }
+    assert_raises(ArgumentError) { @game.request_move!("claude") }
+  end
+
+  test "a move chosen for another position isn't played" do
+    @game.play!("E5")
+
+    assert_raises(Game::NotAllowed, match: /position changed/) { @game.play!("C3", player: "katago", number: 1) }
+    assert_nothing_raised { @game.play!("C3", player: "katago", number: 2) }
+  end
+
+  test "human-like KataGo players need the human model, unless the game already has one" do
+    game = Game.new(white_player: "katago_10k")
+    assert_not game.valid?
+    assert_match(/human model/, game.errors[:white_player].first)
+    assert with_human_model { game.valid? }
+
+    with_human_model { game.save! }
+    assert game.reload.valid? # the model was removed later: the game still loads and saves
   end
 
   test "a move clears the last error" do
@@ -245,7 +258,7 @@ class GameTest < ActiveSupport::TestCase
     stale = Game.find(@game.id)
     @game.resign!
 
-    assert_raises(Go::IllegalMove, match: /over/) { stale.play!("E5") }
+    assert_raises(Game::NotAllowed, match: /over/) { stale.play!("E5") }
     assert_empty @game.moves.reload
   end
 
@@ -261,7 +274,7 @@ class GameTest < ActiveSupport::TestCase
     stale = Game.find(@game.id).tap { it.moves.load }
     @game.play!("pass") # the game is now being counted
 
-    assert_raises(Go::IllegalMove, match: /over/) { stale.play!("E5") }
+    assert_raises(Game::NotAllowed, match: /over/) { stale.play!("E5") }
   end
 
   test "a count that finished since the page loaded isn't redone" do
@@ -269,7 +282,7 @@ class GameTest < ActiveSupport::TestCase
     stale = Game.find(@game.id)
     @game.update!(status: :finished, score: { "black" => { "total" => 1 }, "white" => { "total" => 2 } })
 
-    assert_raises(Go::IllegalMove, match: /already/) { stale.request_score! }
+    assert_raises(Game::NotAllowed, match: /already/) { stale.request_score! }
     assert @game.reload.finished?
   end
 
@@ -279,7 +292,7 @@ class GameTest < ActiveSupport::TestCase
 
     # The stale copy doesn't know KataGo is thinking; the compare-and-swap does.
     assert_not stale.thinking?
-    assert_raises(Go::IllegalMove, match: /already thinking/) { stale.request_move!("katago") }
+    assert_raises(Game::NotAllowed, match: /already thinking/) { stale.request_move!("katago") }
   end
 
   test "two copies of the game can't both start counting" do
@@ -287,7 +300,7 @@ class GameTest < ActiveSupport::TestCase
     stale = Game.find(@game.id)
     @game.request_score!
 
-    assert_raises(Go::IllegalMove, match: /already being counted/) { stale.request_score! }
+    assert_raises(Game::NotAllowed, match: /already being counted/) { stale.request_score! }
   end
 
   test "a late count or a late failure doesn't overwrite a finished game" do
@@ -322,12 +335,12 @@ class GameTest < ActiveSupport::TestCase
     assert_equal Time.zone.local(2026, 11, 27, 14, 0), @game.reload.last_played_at
   end
 
-  test "asking Claude locks the game and queues the advice job" do
-    assert_enqueued_with(job: ClaudeAdviceJob, args: [ @game ]) { @game.request_advice! }
+  test "asking Claude locks the game and queues Claude's answer" do
+    assert_enqueued_with(job: ClaudeReplyJob, args: [ @game ]) { @game.request_advice! }
 
     assert @game.thinking?
     assert_equal "Claude", @game.thinking_player_name
-    assert_raises(Go::IllegalMove, match: /Claude is already thinking/) { @game.request_move!("katago") }
+    assert_raises(Game::NotAllowed, match: /Claude is already thinking/) { @game.request_move!("katago") }
   end
 
   test "only an Ask Claude answer counts as Claude's advice for the position" do
@@ -339,23 +352,22 @@ class GameTest < ActiveSupport::TestCase
     assert_equal advice, @game.reload.claude_advice_entry
   end
 
-  test "Ask Claude's lock lasts one Claude call, not a move's three attempts" do
+  test "Ask Claude's lock lasts one Claude call" do
     freeze_time do
       @game.request_advice!
 
-      assert_equal [ "claude_advice", "Claude" ], [ @game.thinking_player, @game.thinking_player_name ]
-      assert_equal Time.current + Claude::Advisor.max_duration, @game.wait_ends_at
-      assert_operator Claude::Advisor.max_duration, :<, Claude::MovePicker.max_duration
+      assert_equal [ "claude", "Claude" ], [ @game.thinking_player, @game.thinking_player_name ]
+      assert_equal Time.current + Claude::Chat.max_duration, @game.wait_ends_at
     end
   end
 
-    test "Claude can't be asked in a finished game or past the rate limit" do
-    with_fake_claude("move", max_calls_per_hour: 0) do
+  test "Claude can't be asked in a finished game or past the rate limit" do
+    with_fake_claude("chat", max_calls_per_hour: 0) do
       assert_raises(Claude::RateLimited) { @game.request_advice! }
     end
 
     @game.update!(status: :finished)
-    assert_raises(Go::IllegalMove, match: /over/) { @game.request_advice! }
+    assert_raises(Game::NotAllowed, match: /over/) { @game.request_advice! }
   end
 
   test "a chat message is posted and locks the game while Claude replies" do
@@ -364,9 +376,9 @@ class GameTest < ActiveSupport::TestCase
       assert_enqueued_with(job: ClaudeReplyJob) { message = @game.chat!("  What now?  ") }
 
       assert_equal [ "user", "What now?", 0 ], [ message.role, message.body, message.move_number ]
-      assert_equal [ "claude_chat", "Claude" ], [ @game.thinking_player, @game.thinking_player_name ]
+      assert_equal [ "claude", "Claude" ], [ @game.thinking_player, @game.thinking_player_name ]
       assert_equal Time.current + Claude::Chat.max_duration, @game.wait_ends_at
-      assert_raises(Go::IllegalMove, match: /Claude is already thinking/) { @game.chat!("Hello?") }
+      assert_raises(Game::NotAllowed, match: /Claude is already thinking/) { @game.chat!("Hello?") }
     end
   end
 
@@ -379,7 +391,7 @@ class GameTest < ActiveSupport::TestCase
     end
 
     @game.update!(status: :finished)
-    assert_raises(Go::IllegalMove, match: /over/) { @game.chat!("Hi") }
+    assert_raises(Game::NotAllowed, match: /over/) { @game.chat!("Hi") }
     assert_empty @game.messages
   end
 
@@ -393,13 +405,13 @@ class GameTest < ActiveSupport::TestCase
     assert_equal game.board.to_s, game.board_after(2).to_s
   end
 
-  test "the chat interleaves move comments and Claude's answers in game order" do
-    @game.play!("E5", player: "katago", comment: "Even game.")
-    @game.play!("C3", player: "katago", comment: "Still even.")
+  test "the chat interleaves computer moves and Claude's answers in game order" do
+    @game.play!("E5", player: "katago")
+    @game.play!("C3", player: "katago")
     # Created last, but about the position after move 1.
     @game.messages.create!(role: "claude", body: "Approach.", move_number: 1)
 
     entries = @game.reload.chat_entries
-    assert_equal [ "Even game.", "Approach.", "Still even." ], entries.map { |e| e.try(:comment) || e.body }
+    assert_equal [ "E5", "Approach.", "C3" ], entries.map { |e| e.try(:coordinate) || e.body }
   end
 end

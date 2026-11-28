@@ -6,5 +6,7 @@ class MovesController < ApplicationController
     redirect_to game
   rescue Go::IllegalMove => e
     redirect_to game, alert: "Illegal move: #{e.message}"
+  rescue Game::NotAllowed => e
+    redirect_to game, alert: "Can't play: #{e.message}"
   end
 end

@@ -4,7 +4,7 @@ class AdviceControllerTest < ActionDispatch::IntegrationTest
   setup { @game = Game.create! }
 
   test "asks Claude and shows it thinking" do
-    assert_enqueued_with(job: ClaudeAdviceJob, args: [ @game ]) { post game_advice_path(@game) }
+    assert_enqueued_with(job: ClaudeReplyJob, args: [ @game ]) { post game_advice_path(@game) }
     follow_redirect!
 
     assert_select ".actions .thinking[aria-hidden=true][title=?]", "Claude is thinking…"
@@ -32,7 +32,7 @@ class AdviceControllerTest < ActionDispatch::IntegrationTest
   test "Claude can be asked once per position" do
     @game.messages.create!(role: "claude", body: "Take the center.", move_number: 0, data: { "kind" => "advice" })
 
-    assert_no_enqueued_jobs(only: ClaudeAdviceJob) { post game_advice_path(@game) }
+    assert_no_enqueued_jobs(only: ClaudeReplyJob) { post game_advice_path(@game) }
     follow_redirect!
     assert_select ".alert", /Claude already answered for this position/
     assert_select ".actions form[action=?] button[disabled]", game_advice_path(@game)

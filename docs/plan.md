@@ -42,12 +42,16 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
 18. 19×19: offered in the New game form; 400-visit analysis on that size;
     tap to pick, tap again to play on touch screens; Claude's prompt lists
     the last 30 moves.
+19. V1 cleanup: Claude's move removed (its moves were KataGo's); Ask Claude
+    streams through the chat's path at low effort; the CLI runs outside the
+    repo, which dropped ~15k tokens of project notes from every prompt;
+    Docker, GitHub CI and system-test scaffolding removed.
 
 ## Next
 
 1. **Chat follow-ups**: measure how much history to send (capped at 20
-   messages for now); allow chatting about a finished game; maybe low
-   effort and streaming for Ask Claude too (unmeasured there).
+   messages for now); allow chatting about a finished game; re-measure
+   chat and Ask Claude latency now that prompts are ~15k tokens smaller.
 
 ## Later (unordered)
 
@@ -63,8 +67,8 @@ Current status and the reasons behind past decisions are in `CLAUDE.md`.
   - A phone layout pass (the narrow layout works but hasn't been designed
     for touch).
   - Deployment: one machine with SQLite and the long-lived KataGo process
-    fits Rails 8's defaults (Kamal); Solid Queue/Cable instead of the async
-    adapters.
+    fits Rails 8's defaults (Kamal; the generated Dockerfile was removed,
+    regenerate it then); Solid Queue/Cable instead of the async adapters.
 
 - If moves ever become removable (undo was decided against): saved
   analysis, "Ask KataGo" entries (and their unique index), and clickable
