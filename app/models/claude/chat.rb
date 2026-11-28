@@ -4,7 +4,6 @@ module Claude
   # current position and the conversation so far, and the answer streams into
   # the page as Claude writes it.
   class Chat
-    MAX_LENGTH = 2000
     # How often open pages get the answer so far.
     STREAM_INTERVAL = 0.2
 
@@ -20,10 +19,12 @@ module Claude
       You are talking about a game of Go with the player, in a chat beside the
       board. #{RULES} Answer the player's latest message directly. When it's
       about the position, be concrete: name groups, weaknesses, and moves with
-      coordinates, and say how play might continue. Don't characterize how the
-      game is going or offer encouragement unless asked. Cite KataGo's numbers
-      only when they bear on a point. #{PLAIN_TEXT} Under 100 words unless the
-      player asks for more.
+      coordinates, and say how play might continue. The player wants to learn,
+      so explain the reasoning: why a move works, what it threatens, and what
+      goes wrong otherwise. Don't characterize how the game is going or offer
+      encouragement unless asked. Cite KataGo's numbers only when they bear on
+      a point. #{PLAIN_TEXT} Take the room the question needs, in short
+      paragraphs.
     TEXT
 
     ADVICE_PROMPT = <<~TEXT.squish
@@ -33,8 +34,9 @@ module Claude
       move does and how play might continue. Don't characterize how the game
       is going (no "a tough spot" or "well ahead"), and don't give general
       advice or encouragement; state the specifics and the reasoning. Cite
-      KataGo's numbers only when they bear on a point. #{PLAIN_TEXT} At most
-      four sentences.
+      KataGo's numbers only when they bear on a point. #{PLAIN_TEXT} A few
+      short paragraphs; explain the reasoning behind each point, since the
+      player wants to learn from it.
     TEXT
 
     def initialize(game, cli: Cli.new, engine: KataGo::Engine.new)
@@ -100,7 +102,7 @@ module Claude
       raise
     end
 
-    def clean(text) = text.strip.truncate(MAX_LENGTH)
+    def clean(text) = text.strip.truncate(Message::MAX_LENGTH)
 
     def monotonic_now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 

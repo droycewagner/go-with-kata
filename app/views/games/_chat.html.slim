@@ -8,11 +8,14 @@ article.chat
       = render "message", message: message, game: game
   - if game.playing?
     / The field is permanent so a refresh (KataGo moving) doesn't wipe what's
-    / being typed; message-form clears it once a message is sent.
+    / being typed; message-form clears it once a message is sent. It grows
+    / with its text; Enter sends, Shift+Enter starts a new line.
     = form_with model: [ game, Message.new ], class: "chat__form",
         data: { controller: "message-form", action: "submit->message-form#skipIfBlank turbo:submit-end->message-form#clear" } do |form|
       fieldset role="group"
-        = form.text_field :body, id: "chat-message", placeholder: "Message Claude",
+        = form.text_area :body, id: "chat-message", placeholder: "Message Claude", rows: 1,
             maxlength: Message::MAX_LENGTH, autocomplete: "off", aria: { label: "Message Claude" },
-            data: { turbo_permanent: true, message_form_target: "field" }
-        = form.button icon(:send), title: "Send", aria: { label: "Send" }, disabled: game.thinking?
+            data: { turbo_permanent: true, message_form_target: "field",
+              action: "keydown.enter->message-form#sendOnEnter input->message-form#resize" }
+        = form.button icon(:send), title: "Send", aria: { label: "Send" }, disabled: game.thinking?,
+            data: { message_form_target: "send" }

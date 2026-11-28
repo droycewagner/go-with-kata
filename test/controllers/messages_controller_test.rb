@@ -25,7 +25,7 @@ class MessagesControllerTest < ActionDispatch::IntegrationTest
 
   test "offers the form only while the game is being played" do
     get game_path(@game)
-    assert_select ".chat__form[action=?] input#chat-message[data-turbo-permanent]", game_messages_path(@game)
+    assert_select ".chat__form[action=?] textarea#chat-message[data-turbo-permanent]", game_messages_path(@game)
 
     @game.update!(status: :finished)
     get game_path(@game)

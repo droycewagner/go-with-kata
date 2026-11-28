@@ -189,8 +189,11 @@ are Rails's defaults, kept for hosting later; nothing here uses them yet.
   well. Sonnet was erratic and confused colors. Ask Claude on one position:
   11.1s at medium effort with a JSON schema, 6.4s at low effort streamed
   (first words at 3.5s), equally concrete. After the CLAUDE.md fix above:
-  Ask Claude 8.9s, a chat reply 5.6s, ~$0.02 each (from ~$0.15). Writing runs ~25–30 words/s,
-  so the chat prompt asks for under 100 words.
+  Ask Claude 8.9s, a chat reply 5.6s, ~$0.02 each (from ~$0.15), when the
+  prompts asked for under 100 words. The owner wanted more explanation, so
+  the prompts now ask for the reasoning and "the room the question needs":
+  a test reply ran 260 words in 16s, $0.03 (writing runs ~25–30 words/s,
+  and it streams). Replies are capped at `Message::MAX_LENGTH` (6000).
 - **Ask Claude reads like analysis notes**: concrete groups, weaknesses and
   candidate moves; no characterizing the game ("a tough spot") or general
   encouragement, which added little. Once per position

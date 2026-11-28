@@ -1,6 +1,7 @@
 class Message < ApplicationRecord
   AUTHORS = { "user" => "You", "claude" => "Claude", "katago" => "KataGo" }.freeze
-  MAX_LENGTH = 2000
+  # Room for Claude's longer explanations (about 1,000 words).
+  MAX_LENGTH = 6000
 
   belongs_to :game, touch: true
 

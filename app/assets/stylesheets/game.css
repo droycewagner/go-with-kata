@@ -393,13 +393,19 @@ p.thinking::before { margin-right: 0.5em; }
   background: color-mix(in srgb, var(--pico-primary) 12%, transparent);
 }
 
-/* The player's message field, under the log, with a square Send button as
-   tall as the field (Pico's input height). */
+/* The player's message field, under the log: one line that grows with its
+   text (up to a limit, then scrolls), with a square Send button as tall as
+   one line (Pico's input height) at its bottom. */
 .chat__form { margin: 0.75rem 0 0; }
 .chat__form fieldset { margin: 0; }
-.chat__form :is(input, button) { margin: 0; }
+.chat__form :is(textarea, button) { margin: 0; }
+.chat__form textarea {
+  field-sizing: content; resize: none;
+  min-height: 0; max-height: 12rem; overflow-y: auto;
+}
 .chat__form button[type="submit"] { /* outranks Pico's [role=group] [type=submit] */
-  flex: none; padding: 0; display: grid; place-items: center;
-  width: calc(1rem * var(--pico-line-height) + 2 * var(--pico-form-element-spacing-vertical) + 2 * var(--pico-border-width));
+  --one-line: calc(1rem * var(--pico-line-height) + 2 * var(--pico-form-element-spacing-vertical) + 2 * var(--pico-border-width));
+  flex: none; align-self: flex-end; padding: 0; display: grid; place-items: center;
+  width: var(--one-line); height: var(--one-line);
 }
 .chat__form button svg { width: 1.2rem; height: 1.2rem; }
