@@ -75,7 +75,7 @@
 form.button_to { margin: 0; }
 form.button_to button { width: auto; margin-bottom: 0; }
 
-:is(.actions, .board-actions) :is(button, [role="button"]) { padding: 0.35rem 0.7rem; } /* the three under the chat fit beside a 9×9 board at 1100px */
+:is(.actions, .board-actions) :is(button, [role="button"]) { padding: 0.35rem 0.7rem; }
 
 /* Outline buttons fill in on hover (Pico only darkens the outline). This has
    to out-rank Pico's own hover rule, which includes an [aria-current] test. */
@@ -127,7 +127,7 @@ form.button_to button { width: auto; margin-bottom: 0; }
    Narrow screens stack scoreboard, board, Pass, buttons, chat. */
 .game {
   container-type: inline-size; /* the board sizes itself from this width (cqi) */
-  --panel-min: 21rem; /* fits both player cards with their switches */
+  --panel-min: 23.5rem; /* fits both player cards, and the three buttons under them on one line */
   display: grid;
   grid-template-columns: max-content minmax(var(--panel-min), 1fr); /* the panel runs to the page edge */
   grid-template-areas: "board panel" "board-actions actions";
@@ -138,12 +138,17 @@ form.button_to button { width: auto; margin-bottom: 0; }
 .game__panel { grid-area: panel; display: flex; flex-direction: column; contain: size; }
 .game > .board-actions { grid-area: board-actions; }
 .game > .actions { grid-area: actions; }
+/* When one button row wraps, the other stays at the top of the grid row. */
+.game > :is(.board-actions, .actions) { align-self: start; }
 @media (max-width: 52rem) {
   .game {
-    grid-template-columns: 1fr;
     /* The scoreboard above the board, and the computer buttons right under
-       Pass, not below the whole chat. */
-    grid-template-areas: "status" "board" "board-actions" "actions" "chat";
+       Pass, not below the whole chat. The board's column is only as wide as
+       the board (when the screen's height limits it), so the buttons under
+       it end where it does; the rest run the full width. */
+    grid-template-columns: max-content 1fr;
+    grid-template-areas: "status status" "board ." "board-actions ." "actions actions" "chat chat";
+    column-gap: 0;
   }
   /* The panel's parts (scoreboard and chat) become grid items themselves. */
   .game__panel { display: contents; }
@@ -224,25 +229,51 @@ form.button_to button { width: auto; margin-bottom: 0; }
 
 .actions, .board-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .actions .thinking, .actions::after { margin-left: 0.25rem; }
-/* Under the board: Pass and Resign | playback, centered | Export, at the
-   board's right corner. Too narrow for one line, playback gets its own. */
-.board-actions { display: grid; grid-template-columns: 1fr auto 1fr; }
+/* Under the board: Pass and Resign, playback, and Export at the board's
+   right corner. The row is a size container, so its width comes from the
+   board's column and never from its buttons (which used to widen that
+   column past the board and the page). Spare room first widens the playback
+   arrows from narrow to square, then spaces the three parts evenly. */
+.board-actions { container: board-actions / inline-size; justify-content: space-between; }
 .board-actions__play { display: flex; gap: 0.5rem; }
-.board-actions .export { justify-self: end; }
-@media (max-width: 34rem) {
-  .board-actions { grid-template-columns: 1fr auto; }
-  .board-actions .playback { grid-row: 2; grid-column: 1 / -1; justify-self: center; }
+.board-actions .playback { flex: 1 0 auto; justify-content: center; }
+/* Too narrow for one line even with narrow arrows, playback gets its own
+   line. The widths are each case's buttons with narrow arrows and the
+   minimum gaps, for counts up to 99 and then 999 (measured; 1rem is 15px
+   here). A finished game's row always fits. */
+@container board-actions (width < 25.8rem) {
+  .board-actions__play:has(> form + form) ~ .playback { order: 1; flex-basis: 100%; }
+}
+@container board-actions (width < 26.9rem) {
+  .board-actions__play:has(> form + form) ~ .playback[data-long] { order: 1; flex-basis: 100%; }
+}
+@container board-actions (width < 20.7rem) {
+  .board-actions__play:has(> form) ~ .playback { order: 1; flex-basis: 100%; }
+}
+@container board-actions (width < 21.8rem) {
+  .board-actions__play:has(> form) ~ .playback[data-long] { order: 1; flex-basis: 100%; }
 }
 .playback { display: flex; align-items: center; gap: 0.25rem; }
 /* Links when there's somewhere to go, disabled buttons at the ends. Pico
    gives buttons outside a form a bottom margin, which lifted the disabled
-   ones; the icons are a full line tall so these match the text buttons. */
-.board-actions .playback :is(button, [role="button"]) { margin: 0; padding: 0.35rem 0.4rem; display: grid; place-items: center; }
-.playback svg { width: 1.1rem; height: 1lh; }
-.playback__count {
-  min-width: 4.5em; text-align: center; font-size: 0.9rem;
-  font-variant-numeric: tabular-nums; color: var(--pico-muted-color);
+   ones; the icons are a full line tall so these match the text buttons.
+   Narrow (the icon and a little padding) when room is short, growing to
+   square (as wide as they are tall). */
+.board-actions .playback :is(button, [role="button"]) {
+  margin: 0; padding: 0.35rem 0; display: grid; place-items: center;
+  flex: 1 0 auto;
+  min-width: calc(1.1rem + 0.5rem + 2 * var(--pico-border-width));
+  max-width: calc(1lh + 0.7rem + 2 * var(--pico-border-width));
 }
+.playback svg { width: 1.1rem; height: 1lh; }
+/* As wide as the game's longest count ("26 / 26"), so stepping doesn't
+   shift the buttons; the invisible second line sets the width. */
+.playback__count {
+  display: flex; flex-direction: column; align-items: center;
+  padding-inline: 0.25rem; /* with the gap, as far from the arrows as buttons are apart */
+  font-size: 0.9rem; font-variant-numeric: tabular-nums; color: var(--pico-muted-color);
+}
+.playback__count::after { content: attr(data-widest); height: 0; overflow: hidden; visibility: hidden; }
 
 /* Our own spinner in place of Pico's faint aria-busy icon. The one under the
    buttons is aria-hidden (the status line announces turns), not aria-busy.

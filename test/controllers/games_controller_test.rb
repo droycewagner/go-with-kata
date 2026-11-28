@@ -296,7 +296,7 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     assert_select ".board .stone:not(.stone--ghost)", 1
     assert_select ".board .last-move", 1
     assert_select ".board button.point:not([disabled])", 0
-    assert_select ".board-actions form[action=?] button[disabled]", game_moves_path(game) # Pass
+    assert_select ".board-actions form[action=?] button:not([disabled])", game_moves_path(game) # Pass still works
     assert_select ".playback__count", "1 / 3"
     assert_select ".playback a[href=?][data-turbo-action=replace]", game_path(game, move: 0)
     assert_select ".playback a[href=?]", game_path(game, move: 2)

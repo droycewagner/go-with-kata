@@ -15,12 +15,14 @@ main.game.container
     = render "status", game: @game, board: @board
     = render "chat", game: @game
 
-  / Three parts: Pass and Resign, playback centered under the board, Export.
+  / Three parts: Pass and Resign, playback, Export.
   .board-actions
     .board-actions__play
       - if @game.playing?
+        / Unlike the board, Pass works while looking back: it doesn't depend on
+        / the position shown, and the redirect returns to the live game.
         = button_to "Pass", game_moves_path(@game), params: { coordinate: "pass" }, class: "secondary outline",
-            disabled: @game.thinking? || !@game.human_to_play? || @shown_move < @game.moves.size
+            disabled: @game.thinking? || !@game.human_to_play?
         - if (color = @game.resigning_color)
           = button_to "Resign", game_resignation_path(@game), class: "secondary outline",
               title: "#{color.capitalize} resigns", disabled: @game.thinking?,

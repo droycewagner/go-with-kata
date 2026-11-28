@@ -135,7 +135,11 @@ are Rails's defaults, kept for hosting later; nothing here uses them yet.
   its width (`cqi`) less the panel's minimum. The panel is as tall as the
   board (`contain: size`). Narrow screens stack scoreboard, board, buttons,
   chat: the panel is `display: contents` there, so its two parts become grid
-  items. See the comments in `game.css`.
+  items. The row under the board is a size container, so its buttons never
+  widen the board's column (they once pushed the page wider than the
+  screen). Spare room widens the playback arrows from narrow to square
+  before spacing the parts out; container queries move playback to its own
+  line when even narrow arrows don't fit. See the comments in `game.css`.
 - **Styling is Pico CSS** (v2), vendored in `vendor/stylesheets/` and linked
   before `game.css`, so markup stays mostly plain HTML. Use Pico's variables
   rather than hard-coded colors. Views are Slim: Slim adds no whitespace
