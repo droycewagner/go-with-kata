@@ -194,6 +194,11 @@ are Rails's defaults, kept for hosting later; nothing here uses them yet.
   the prompts now ask for the reasoning and "the room the question needs":
   a test reply ran 260 words in 16s, $0.03 (writing runs ~25–30 words/s,
   and it streams). Replies are capped at `Message::MAX_LENGTH` (6000).
+- **Opus 5.5 at low effort, not Fable 5.2.** On 6 chat questions Fable read
+  tactics more deeply, but took 2–4x as long (up to 72s at high effort),
+  cost 2–6x as much, and confidently called a move "the biggest mistake"
+  that KataGo rated best; Opus was better calibrated there. `CLAUDE_MODEL=fable`
+  switches it for an experiment.
 - **Ask Claude reads like analysis notes**: concrete groups, weaknesses and
   candidate moves; no characterizing the game ("a tough spot") or general
   encouragement, which added little. Once per position
@@ -247,6 +252,15 @@ are Rails's defaults, kept for hosting later; nothing here uses them yet.
   KataGo's move searches once and KataGo plays the candidate Claude was
   shown (nnRandomize could otherwise reorder close moves). A column, not
   Rails.cache, which is off in development.
+- **Ask KataGo shows visits, and the whole position's verdict** (`rootInfo`,
+  as `messages.data["position"]`), so the numbers can be weighed: KataGo
+  orders candidates by its own selection value, not by score, and with
+  ~100 visits each, gaps of a few tenths are noise. Claude's prompt gets the
+  same overall line. Left out: `scoreStdev` (~±14 points even in calm
+  positions; it's the spread of self-play results, not the estimate's
+  uncertainty, and reads as alarming), `lcb` and `utility` (internal), and
+  `prior` (the network's instinct before searching; interesting for
+  learning, but one more column).
 - **Human-like KataGo follows KataGo's recipe** (Analysis_Engine.md): the
   human SL model alongside the normal one, `humanSLProfile` per query, and
   the move drawn at random in proportion to `humanPolicy` (sampling is what

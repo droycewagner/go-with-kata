@@ -77,14 +77,21 @@ module Claude
       return "" if candidates.empty?
 
       lines = candidates.each_with_index.map do |candidate, i|
-        lead = candidate["score_lead"]
-        standing = lead.zero? ? "even score" : "#{lead.positive? ? "leads" : "trails"} by #{points(lead.abs)}"
-        "#{i + 1}. #{candidate["move"]}: win rate #{(candidate["win_rate"] * 100).round}%, #{standing}; " \
+        "#{i + 1}. #{candidate["move"]}: #{evaluation(candidate)}; " \
           "likely continuation #{candidate["line"].join(" ")} (#{candidate["visits"]} visits)"
       end
+      overall = KataGo::Candidates.position(@analysis, color: color)
 
-      "\nKataGo (a strong Go engine) analyzed this position. Its top candidates for #{color}, " \
-        "with win rate and score from #{color}'s point of view:\n#{lines.join("\n")}\n"
+      "\nKataGo (a strong Go engine) analyzed this position" \
+        "#{" with #{overall["visits"]} visits; overall, #{evaluation(overall)}" if overall&.dig("visits")}. " \
+        "Its top candidates for #{color}, with win rate and score from #{color}'s point of view:\n#{lines.join("\n")}\n"
+    end
+
+    # "win rate 62%, leads by 1.5 points", for the player to move.
+    def evaluation(entry)
+      lead = entry["score_lead"]
+      standing = lead.zero? ? "even score" : "#{lead.positive? ? "leads" : "trails"} by #{points(lead.abs)}"
+      "win rate #{(entry["win_rate"] * 100).round}%, #{standing}"
     end
   end
 end

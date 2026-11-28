@@ -106,9 +106,12 @@ class Game < ApplicationRecord
     return katago_candidates_entry if katago_candidates_entry
 
     color = next_color
-    candidates = KataGo::Candidates.top(katago_analysis(engine: engine), color: color, limit: limit)
+    analysis = katago_analysis(engine: engine)
+    candidates = KataGo::Candidates.top(analysis, color: color, limit: limit)
+    position = KataGo::Candidates.position(analysis, color: color)
 
-    messages.create!(role: "katago", move_number: moves.size, data: { "color" => color, "candidates" => candidates },
+    messages.create!(role: "katago", move_number: moves.size,
+      data: { "color" => color, "position" => position, "candidates" => candidates },
       body: "Top moves for #{color}: #{candidates.map { |c| c["move"] }.join(", ")}")
   rescue ActiveRecord::RecordNotUnique # a simultaneous request posted it first
     messages.reset

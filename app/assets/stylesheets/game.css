@@ -374,6 +374,7 @@ p.thinking::before { margin-right: 0.5em; }
 .message__body > :is(p, div):last-child { margin-bottom: 0; }
 
 .candidates { width: auto; font-size: 0.85rem; margin: 0; }
+.candidates caption { caption-side: top; text-align: left; padding: 0 0 0.25rem; }
 .candidates :where(th, td) { padding: 0.15rem 0.5rem; white-space: nowrap; }
 .candidates td:last-child { white-space: normal; } /* the line wraps in a narrow chat */
 .candidates td + td, .candidates th + th { text-align: right; }

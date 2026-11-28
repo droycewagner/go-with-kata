@@ -23,4 +23,15 @@ class Claude::PositionTest < ActiveSupport::TestCase
     assert_includes text, "32. white Q2\n"
     assert_not_includes text, "1. black A1"
   end
+
+  test "gives KataGo's verdict on the whole position before its candidates" do
+    game = Game.create!
+    analysis = { "rootInfo" => { "winrate" => 0.3, "scoreLead" => -2.0, "visits" => 407 },
+                 "moveInfos" => [ { "order" => 0, "move" => "E5", "winrate" => 0.31, "scoreLead" => -1.8, "visits" => 106, "pv" => %w[E5 C3] } ] }
+    text = Claude::Position.new(game, analysis: analysis).to_s
+
+    assert_includes text, "KataGo (a strong Go engine) analyzed this position with 407 visits; " \
+      "overall, win rate 30%, trails by 2 points. Its top candidates for black"
+    assert_includes text, "1. E5: win rate 31%, trails by 1.8 points; likely continuation E5 C3 (106 visits)"
+  end
 end

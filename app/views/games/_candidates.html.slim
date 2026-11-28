@@ -3,12 +3,22 @@
 / (disabled while a turn is under way, as in Claude's answers).
 - playable = message.current? && game.human_to_play?
 - color = message.data["color"]
+- position = message.position
 table.candidates.striped
+  / The position as a whole, and how much search stands behind the numbers.
+  - if position
+    caption.muted
+      | #{color.capitalize} to play:#{" "}
+      = format_lead(position["score_lead"])
+      | , #{(position["win_rate"] * 100).round}%
+      - if position["visits"]
+        |  · #{number_with_delimiter(position["visits"])} visits
   thead
     tr
       th aria-label="Move"
       th Win
       th Score
+      th Visits
       th Line
   tbody
     - message.candidates.each do |candidate|
@@ -25,4 +35,5 @@ table.candidates.striped
             = stone_icon(color)
         td #{(candidate["win_rate"] * 100).round}%
         td = format_lead(candidate["score_lead"])
+        td = number_with_delimiter(candidate["visits"])
         td.muted = candidate["line"].join(" ")

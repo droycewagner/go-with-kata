@@ -17,5 +17,16 @@ module KataGo
             "line" => Array(info["pv"]).first(6) }
         end
     end
+
+    # KataGo's verdict on the position as a whole, for the player to move,
+    # and how many visits the search spent: { "win_rate", "score_lead",
+    # "visits" }, or nil without an analysis.
+    def self.position(analysis, color:)
+      root = analysis&.dig("rootInfo") or return
+      black = color == "black"
+      { "win_rate" => (black ? root["winrate"] : 1 - root["winrate"]).round(3),
+        "score_lead" => (black ? root["scoreLead"] : -root["scoreLead"]).round(1),
+        "visits" => root["visits"] }
+    end
   end
 end

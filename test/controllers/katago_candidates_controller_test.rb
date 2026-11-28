@@ -19,11 +19,13 @@ class KatagoCandidatesControllerTest < ActionDispatch::IntegrationTest
     # The fake reports from black's point of view: E5 at 62% and +1.2 for black.
     assert_equal({ "move" => "E5", "win_rate" => 0.38, "score_lead" => -1.2, "visits" => 70, "line" => %w[E5 C3] },
       message.candidates.first)
+    assert_equal({ "win_rate" => 0.38, "score_lead" => 1.3, "visits" => 1234 }, message.position)
 
     assert_select ".chat .message--katago .message__meta", /KataGo · after move 1/
     assert_select ".chat .candidates button.candidate", 2
     assert_select ".chat .candidates button.candidate[data-board-preview=E5]"
-    assert_select ".chat .candidates tr", /E5\s*38%\s*−1.2\s*E5 C3/
+    assert_select ".chat .candidates tr", /E5\s*38%\s*−1.2\s*70\s*E5 C3/
+    assert_select ".chat .candidates caption", /White to play: \+1\.3, 38% · 1,234 visits/
   end
 
   test "a candidate plays its move when clicked" do

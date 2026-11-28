@@ -14,6 +14,11 @@ class Message < ApplicationRecord
   # who was to move: [{ "move", "win_rate", "score_lead", "visits", "line" }].
   def candidates = Array(data&.dig("candidates"))
 
+  # KataGo's verdict on the whole position with Ask KataGo's candidates:
+  # { "win_rate", "score_lead", "visits" } for the player to move. Older
+  # messages don't have it.
+  def position = data&.dig("position")
+
   # An "Ask Claude" answer, as opposed to a reply in the player's chat.
   def advice? = role == "claude" && data&.dig("kind") == "advice"
 
